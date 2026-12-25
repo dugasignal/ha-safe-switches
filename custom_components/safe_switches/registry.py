@@ -17,33 +17,46 @@ def _missing_issue_id(source_entity_id: str) -> str:
     return f"{SOURCE_MISSING_ISSUE_PREFIX}{source_entity_id}"
 
 
-def async_restore_source_visibility(hass: HomeAssistant, source_entity_id: str) -> None:
+def async_restore_source_visibility(
+    hass: HomeAssistant, entry: ConfigEntry, source_entity_id: str
+) -> None:
     """Unhide a source switch if this integration is what hid it."""
     ent_reg = er.async_get(hass)
     reg_entry = ent_reg.async_get(source_entity_id)
-    if (
-        reg_entry is not None
-        and reg_entry.hidden_by == er.RegistryEntryHider.INTEGRATION
-    ):
+    owned = set(entry.data.get("hidden", []))
+    if not reg_entry or reg_entry.id not in owned:
+        return
+    owned.remove(reg_entry.id)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "hidden": sorted(owned)}
+    )
+    if reg_entry.hidden_by == er.RegistryEntryHider.INTEGRATION:
         ent_reg.async_update_entity(source_entity_id, hidden_by=None)
 
 
 def async_sync_source_visibility(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Apply the configured visibility to all protected source switches."""
     ent_reg = er.async_get(hass)
+    owned = set(entry.data.get("hidden", []))
     hide_sources = bool(entry.options.get(CONF_HIDE_SOURCES, True))
     for source_entity_id in entry.options.get(CONF_ENTITIES, []):
         reg_entry = ent_reg.async_get(source_entity_id)
-        if reg_entry is None:
+        ref = entry.data.get("refs", {}).get(source_entity_id)
+        if reg_entry is None or (ref and reg_entry.id != ref):
             continue
         if hide_sources:
             if reg_entry.hidden_by is None:
+                owned.add(reg_entry.id)
                 ent_reg.async_update_entity(
                     source_entity_id,
                     hidden_by=er.RegistryEntryHider.INTEGRATION,
                 )
-        elif reg_entry.hidden_by == er.RegistryEntryHider.INTEGRATION:
-            ent_reg.async_update_entity(source_entity_id, hidden_by=None)
+        else:
+            async_restore_source_visibility(hass, entry, source_entity_id)
+    if hide_sources:
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, "hidden": sorted(owned)}
+        )
 
 
 def async_cleanup_stale_wrappers(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -62,9 +75,12 @@ def async_check_missing_sources(hass: HomeAssistant, entry: ConfigEntry) -> None
     ent_reg = er.async_get(hass)
     for source_entity_id in entry.options.get(CONF_ENTITIES, []):
         issue_id = _missing_issue_id(source_entity_id)
+        ref = entry.data.get("refs", {}).get(source_entity_id)
+        item = ent_reg.async_get(source_entity_id)
         exists = (
-            ent_reg.async_get(source_entity_id) is not None
-            or hass.states.get(source_entity_id) is not None
+            (item is not None and item.id == ref)
+            if ref
+            else (item is not None or hass.states.get(source_entity_id) is not None)
         )
         if exists:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
@@ -84,3 +100,32 @@ def async_check_missing_sources(hass: HomeAssistant, entry: ConfigEntry) -> None
 def async_delete_source_issue(hass: HomeAssistant, source_entity_id: str) -> None:
     """Delete the repair issue for a source switch, if one exists."""
     ir.async_delete_issue(hass, DOMAIN, _missing_issue_id(source_entity_id))
+
+
+def resolve_sources(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Follow registry renames, including changes while HA was stopped."""
+    registry = er.async_get(hass)
+    refs = entry.data.get("refs", {})
+    updated = {}
+    mapping = {}
+    for source in entry.options[CONF_ENTITIES]:
+        ref = refs.get(source)
+        item = registry.async_get(ref or source)
+        new = item.entity_id if item else source
+        if new != source:
+            async_delete_source_issue(hass, source)
+            wrapper = registry.async_get_entity_id("switch", DOMAIN, source)
+            if wrapper:
+                registry.async_update_entity(wrapper, new_unique_id=new)
+        mapping[source] = new
+        if item or ref:
+            updated[new] = item.id if item else ref
+    options = dict(entry.options)
+    options[CONF_ENTITIES] = list(mapping.values())
+    if "rules" in options:
+        options["rules"] = {
+            mapping[k]: v for k, v in options["rules"].items() if k in mapping
+        }
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "refs": updated}, options=options
+    )

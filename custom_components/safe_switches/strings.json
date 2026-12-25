@@ -27,7 +27,22 @@
         "description": "Select the switches that should be protected against accidental switching on dashboards.",
         "data": {
           "entities": "Protected switches",
-          "hide_sources": "Hide original switches in the interface"
+          "hide_sources": "Hide original switches in the interface",
+          "edit_rule": "Edit a protection rule"
+        }
+      },
+      "rule": {
+        "title": "Choose switch",
+        "data": {
+          "source": "Source switch"
+        }
+      },
+      "settings": {
+        "title": "{source}",
+        "data": {
+          "direction": "Protected direction",
+          "once": "Allow only one protected action",
+          "seconds": "Release seconds (0 uses card default)"
         }
       }
     },
@@ -67,7 +82,20 @@
         "duration": {
           "name": "Duration",
           "description": "Seconds until the switch is locked again. Omit to keep it released until it is locked manually or Home Assistant restarts."
+        },
+        "once": {
+          "name": "Single use",
+          "description": "Relock after one protected command."
         }
+      }
+    }
+  },
+  "selector": {
+    "direction": {
+      "options": {
+        "both": "Both",
+        "turn_on": "Turn on",
+        "turn_off": "Turn off"
       }
     }
   }

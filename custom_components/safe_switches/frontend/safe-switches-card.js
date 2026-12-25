@@ -22,6 +22,17 @@ const TRANSLATIONS = {
     emptyTitle: "No protected switches",
     emptyHint:
       "Select switches under Settings → Devices & services → Safe Switches → Configure.",
+    once: "Single use",
+    all: "Lock visible switches",
+    confirm: "Switch this device?",
+    compact: "Compact",
+    areas: "Areas",
+    entities: "Switches",
+    duration: "Release (seconds)",
+    titleLabel: "Title",
+    ask: "Confirm switching",
+    turn_on: "On protected",
+    turn_off: "Off protected",
     locked: "Locked",
     unlocked: "Released",
     unavailable: "Unavailable",
@@ -52,6 +63,17 @@ const TRANSLATIONS = {
     emptyTitle: "Keine geschützten Switches",
     emptyHint:
       "Wähle Switches unter Einstellungen → Geräte & Dienste → Safe Switches → Konfigurieren aus.",
+    once: "Einmalig",
+    all: "Sichtbare sperren",
+    confirm: "Gerät schalten?",
+    compact: "Kompakt",
+    areas: "Räume",
+    entities: "Schalter",
+    duration: "Freigabe (Sekunden)",
+    titleLabel: "Titel",
+    ask: "Schalten bestätigen",
+    turn_on: "Einschalten geschützt",
+    turn_off: "Ausschalten geschützt",
     locked: "Gesperrt",
     unlocked: "Freigegeben",
     unavailable: "Nicht verfügbar",
@@ -118,16 +140,24 @@ export function normalizeConfig(config = {}) {
     unlockDuration = null;
   } else if (
     rawDuration !== undefined &&
-    Number.isFinite(Number(rawDuration)) &&
+    Number.isInteger(Number(rawDuration)) && Number(rawDuration) <= 86400 &&
     Number(rawDuration) > 0
   ) {
     unlockDuration = Number(rawDuration);
   }
-  const title =
-    typeof config.title === "string" && config.title.trim()
-      ? config.title.trim()
-      : null;
-  return { title, unlockDuration };
+  const title = typeof config.title === "string" && config.title.trim()
+    ? config.title.trim()
+    : null;
+  const result = { title, unlockDuration };
+  for (const key of ["areas", "entities"]) {
+    if (Array.isArray(config[key]) && config[key].length) {
+      result[key] = config[key];
+    }
+  }
+  for (const key of ["compact", "confirm"]) {
+    if (config[key] === true) result[key] = true;
+  }
+  return result;
 }
 
 function resolveAreaId(hass, wrapperEntityId, sourceEntityId) {
@@ -142,7 +172,7 @@ function resolveAreaId(hass, wrapperEntityId, sourceEntityId) {
   return null;
 }
 
-export function buildGroups(hass, t) {
+export function buildGroups(hass, t, config = {}) {
   const states = (hass && hass.states) || {};
   const language = getLanguage(hass);
   const groups = new Map();
@@ -154,19 +184,21 @@ export function buildGroups(hass, t) {
 
     const sourceEntityId = attrs[SOURCE_ATTR] || null;
     const sourceState = sourceEntityId ? states[sourceEntityId] : null;
-    const name =
-      sourceState?.attributes?.friendly_name ||
+    const name = sourceState?.attributes?.friendly_name ||
       attrs.friendly_name ||
       state.entity_id;
 
     const areaId = resolveAreaId(hass, state.entity_id, sourceEntityId);
     const areaKey = areaId || NO_AREA_KEY;
+    if (config.areas && !config.areas.includes(areaKey)) continue;
+    if (
+      config.entities && !config.entities.includes(state.entity_id) &&
+      !config.entities.includes(sourceEntityId)
+    ) continue;
     if (!groups.has(areaKey)) {
       groups.set(areaKey, {
         key: areaKey,
-        name: areaId
-          ? hass.areas?.[areaId]?.name || areaId
-          : t.noArea,
+        name: areaId ? hass.areas?.[areaId]?.name || areaId : t.noArea,
         noArea: !areaId,
         items: [],
       });
@@ -174,7 +206,8 @@ export function buildGroups(hass, t) {
 
     const expiresRaw = attrs[EXPIRES_ATTR];
     const expiresAt = expiresRaw ? Date.parse(expiresRaw) : NaN;
-    const unavailable = state.state === "unavailable" || state.state === "unknown";
+    const unavailable = state.state === "unavailable" ||
+      state.state === "unknown";
     groups.get(areaKey).items.push({
       entityId: state.entity_id,
       sourceEntityId,
@@ -182,6 +215,11 @@ export function buildGroups(hass, t) {
       state: state.state,
       available: !unavailable,
       isOn: state.state === "on",
+      direction: attrs.protection || "both",
+      once: attrs.single_use,
+      defaultOnce: attrs.default_once,
+      seconds: attrs.default_seconds,
+      total: attrs.release_seconds,
       locked: attrs[LOCKED_ATTR] !== false,
       expiresAt: Number.isFinite(expiresAt) ? expiresAt : null,
     });
@@ -193,7 +231,7 @@ export function buildGroups(hass, t) {
   });
   for (const group of result) {
     group.items.sort((left, right) =>
-      left.name.localeCompare(right.name, language),
+      left.name.localeCompare(right.name, language)
     );
   }
   return result;
@@ -443,6 +481,10 @@ export class SafeSwitchesCard extends BaseElement {
     this.shadowRoot.addEventListener("click", this._clickHandler);
   }
 
+  static getConfigElement() {
+    return document.createElement("safe-switches-editor");
+  }
+
   static getStubConfig() {
     return { unlock_duration: DEFAULT_UNLOCK_DURATION };
   }
@@ -481,8 +523,11 @@ export class SafeSwitchesCard extends BaseElement {
     if (!this._hass) return 1;
     const language = getLanguage(this._hass);
     const t = getTranslations(language);
-    const groups = buildGroups(this._hass, t);
-    const items = groups.reduce((count, group) => count + group.items.length, 0);
+    const groups = buildGroups(this._hass, t, this._config);
+    const items = groups.reduce(
+      (count, group) => count + group.items.length,
+      0,
+    );
     return Math.max(1, Math.ceil((items + groups.length + 1) / 2));
   }
 
@@ -490,24 +535,13 @@ export class SafeSwitchesCard extends BaseElement {
     if (!this._hass || !this.shadowRoot) return;
     const language = getLanguage(this._hass);
     const t = getTranslations(language);
-    const groups = buildGroups(this._hass, t);
+    const groups = buildGroups(this._hass, t, this._config);
     const key = JSON.stringify({
       language,
       config: this._config,
       menu: this._menuEntityId,
       error: this._error,
-      groups: groups.map((group) => ({
-        key: group.key,
-        name: group.name,
-        items: group.items.map((item) => [
-          item.entityId,
-          item.name,
-          item.state,
-          item.available,
-          item.locked,
-          item.expiresAt,
-        ]),
-      })),
+      groups,
     });
     if (key !== this._renderKey) {
       this._renderKey = key;
@@ -523,10 +557,13 @@ export class SafeSwitchesCard extends BaseElement {
       (count, group) => count + group.items.length,
       0,
     );
+    this.visible = groups.flatMap((g) => g.items.map((i) => i.entityId));
     const errorBanner = this._error
       ? `<div class="ss-error" role="alert">
           <span>${escapeHtml(t.errorPrefix)}: ${escapeHtml(this._error)}</span>
-          <button class="ss-btn" data-action="dismiss-error">${escapeHtml(t.dismiss)}</button>
+          <button class="ss-btn" data-action="dismiss-error">${
+        escapeHtml(t.dismiss)
+      }</button>
         </div>`
       : "";
     const content = totalItems === 0
@@ -535,17 +572,29 @@ export class SafeSwitchesCard extends BaseElement {
           <div class="ss-empty-hint">${escapeHtml(t.emptyHint)}</div>
         </div>`
       : groups
-          .map(
-            (group) => `<section class="ss-section">
+        .map(
+          (group) =>
+            `<section class="ss-section">
               <h2 class="ss-area">${escapeHtml(group.name)}</h2>
               ${group.items.map((item) => this._renderRow(item, t)).join("")}
             </section>`,
-          )
-          .join("");
+        )
+        .join("");
 
-    this.shadowRoot.innerHTML = `<style>${STYLES}</style>
+    this.shadowRoot.innerHTML = `<style>${STYLES}
+    .ss-header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+    progress {width:50px;accent-color:var(--primary-color)}
+    ${
+      config.compact
+        ? ".ss-row{padding:4px 8px;gap:4px}.ss-btn{padding:4px 8px}.ss-area{margin:4px}"
+        : ""
+    }</style>
       <ha-card>
-        <div class="ss-header">${escapeHtml(title)}</div>
+        <div class="ss-header">${escapeHtml(title)}${
+      totalItems
+        ? `<button class="ss-btn" data-action="lock-all">${t.all}</button>`
+        : ""
+    }</div>
         ${errorBanner}
         ${content}
       </ha-card>`;
@@ -557,43 +606,74 @@ export class SafeSwitchesCard extends BaseElement {
     const stateText = !item.available
       ? t.unavailable
       : item.isOn
-        ? t.on
-        : t.off;
+      ? t.on
+      : t.off;
     const menuOpen = this._menuEntityId === item.entityId;
-    const defaultDuration = this._config.unlockDuration;
+    const defaultDuration = item.seconds || this._config.unlockDuration;
     const defaultLabel = defaultDuration === null
       ? t.releasePermanent
       : `${t.release} (${formatDuration(defaultDuration, t)})`;
-    const toggleDisabled = item.locked || !item.available;
-    const toggleTitle = item.locked
+    const protectedAction = item.direction === "both" ||
+      item.direction === (item.isOn ? "turn_off" : "turn_on");
+    const toggleDisabled = (item.locked && protectedAction) || !item.available;
+    const toggleTitle = item.locked && protectedAction
       ? t.lockedHint
       : item.isOn
-        ? t.toggleOff
-        : t.toggleOn;
-    const countdown =
-      !item.locked && item.expiresAt
-        ? `<span class="ss-countdown" data-expires="${item.expiresAt}"></span>`
-        : !item.locked
-          ? `<span class="ss-menu-hint">${escapeHtml(t.untilLocked)}</span>`
-          : "";
+      ? t.toggleOff
+      : t.toggleOn;
+    const countdown = !item.locked && item.expiresAt
+      ? `<span class="ss-countdown" data-expires="${item.expiresAt}"></span>${
+        item.total
+          ? `<progress max="${Number(item.total)}" value="0"></progress>`
+          : ""
+      }`
+      : !item.locked
+      ? `<span class="ss-menu-hint">${escapeHtml(t.untilLocked)}</span>`
+      : "";
     const badge = item.locked
-      ? `<span class="ss-badge ss-badge-locked">${lockIcon(true)}${escapeHtml(t.locked)}</span>`
-      : `<span class="ss-badge ss-badge-open">${lockIcon(false)}${escapeHtml(t.unlocked)}</span>`;
+      ? `<span class="ss-badge ss-badge-locked">${lockIcon(true)}${
+        escapeHtml(t.locked)
+      }</span>`
+      : `<span class="ss-badge ss-badge-open">${lockIcon(false)}${
+        escapeHtml(t.unlocked)
+      }</span>`;
 
     const controls = item.locked
-      ? `<button class="ss-btn ss-btn-primary" data-action="unlock" data-entity="${id}" data-duration="${defaultDuration ?? ""}">${escapeHtml(defaultLabel)}</button>
-         <button class="ss-btn ss-btn-icon" data-action="unlock-menu" data-entity="${id}" aria-label="${escapeHtml(t.moreDurations)}" aria-expanded="${menuOpen}" title="${escapeHtml(t.moreDurations)}">▾</button>`
-      : `<button class="ss-btn" data-action="lock" data-entity="${id}">${lockIcon(true)}${escapeHtml(t.lock)}</button>`;
+      ? `<button class="ss-btn ss-btn-primary" data-action="unlock" data-entity="${id}" data-duration="${
+        defaultDuration ?? ""
+      }">${item.defaultOnce ? t.once + " · " : ""}${
+        escapeHtml(defaultLabel)
+      }</button>
+         <button class="ss-btn ss-btn-icon" data-action="unlock-menu" data-entity="${id}" aria-label="${
+        escapeHtml(t.moreDurations)
+      }" aria-expanded="${menuOpen}" title="${
+        escapeHtml(t.moreDurations)
+      }">▾</button>`
+      : `<button class="ss-btn" data-action="lock" data-entity="${id}">${
+        lockIcon(true)
+      }${escapeHtml(t.lock)}</button>`;
 
     const menu = menuOpen
       ? `<div class="ss-menu" role="menu">
           <div class="ss-menu-title">${escapeHtml(t.durationMenuTitle)}</div>
-          ${DURATION_OPTIONS.map(
-            (duration) => `<button class="ss-menu-item" role="menuitem" data-action="unlock-option" data-entity="${id}" data-duration="${duration}">
+          <button class="ss-menu-item" role="menuitem" data-action="once" data-entity="${id}" data-duration="${
+        defaultDuration ?? ""
+      }">${t.once}</button>
+          ${
+        DURATION_OPTIONS.map(
+          (duration) =>
+            `<button class="ss-menu-item" role="menuitem" data-action="unlock-option" data-entity="${id}" data-duration="${duration}">
               <span>${escapeHtml(formatDuration(duration, t))}</span>
-              ${duration === defaultDuration ? `<span class="ss-menu-default">${escapeHtml(t.defaultBadge)}</span>` : ""}
+              ${
+              duration === defaultDuration
+                ? `<span class="ss-menu-default">${
+                  escapeHtml(t.defaultBadge)
+                }</span>`
+                : ""
+            }
             </button>`,
-          ).join("")}
+        ).join("")
+      }
           <button class="ss-menu-item" role="menuitem" data-action="unlock-option" data-entity="${id}" data-duration="">
             <span>${escapeHtml(t.permanent)}</span>
             <span class="ss-menu-hint">${escapeHtml(t.untilLocked)}</span>
@@ -601,17 +681,33 @@ export class SafeSwitchesCard extends BaseElement {
         </div>`
       : "";
 
-    return `<div class="ss-row ${item.locked ? "is-locked" : "is-unlocked"} ${item.available ? "" : "is-unavailable"}">
-      <button class="ss-info" data-action="more-info" data-entity="${id}" title="${escapeHtml(item.name)}">
+    return `<div class="ss-row ${item.locked ? "is-locked" : "is-unlocked"} ${
+      item.available ? "" : "is-unavailable"
+    }">
+      <button class="ss-info" data-action="more-info" data-entity="${id}" title="${
+      escapeHtml(item.name)
+    }">
         <span class="ss-name">${escapeHtml(item.name)}</span>
         <span class="ss-meta">
           <span>${escapeHtml(stateText)}</span>
-          ${badge}
+          ${
+      item.direction === "both"
+        ? badge
+        : escapeHtml(t[item.direction] || t.locked) + " · " +
+          (item.locked ? t.locked : t.unlocked)
+    }
+          ${item.once ? t.once : ""}
           ${countdown}
         </span>
       </button>
       <div class="ss-controls">
-        <button class="ss-toggle" role="switch" aria-checked="${item.isOn}" aria-label="${escapeHtml(toggleTitle)}" title="${escapeHtml(toggleTitle)}" data-action="toggle" data-entity="${id}" ${toggleDisabled ? "disabled" : ""}></button>
+        <button class="ss-toggle" role="switch" aria-checked="${item.isOn}" aria-label="${
+      escapeHtml(toggleTitle)
+    }" title="${
+      escapeHtml(toggleTitle)
+    }" data-action="toggle" data-entity="${id}" ${
+      toggleDisabled ? "disabled" : ""
+    }></button>
         ${controls}
       </div>
       ${menu}
@@ -650,14 +746,23 @@ export class SafeSwitchesCard extends BaseElement {
       this._refresh();
       return;
     }
+    if (action === "lock-all" && this.visible.length) {
+      this._menuEntityId = null;
+      return this._callService("safe_switches", "lock", {
+        entity_id: this.visible,
+      });
+    }
     if (!entityId) return;
 
     if (this._menuEntityId && action !== "unlock-option") {
       this._menuEntityId = null;
     }
 
-    if (action === "unlock" || action === "unlock-option") {
+    if (
+      action === "once" || action === "unlock" || action === "unlock-option"
+    ) {
       const data = { entity_id: entityId };
+      if (action === "once") data.once = true;
       const rawDuration = actionElement.dataset.duration;
       if (rawDuration !== undefined && rawDuration !== "") {
         data.duration = Number(rawDuration);
@@ -673,6 +778,13 @@ export class SafeSwitchesCard extends BaseElement {
     }
     if (action === "toggle") {
       const current = this._hass?.states?.[entityId];
+      if (
+        this._config.confirm &&
+        !globalThis.confirm(
+          getTranslations(getLanguage(this._hass)).confirm + " " +
+            (current?.attributes?.friendly_name || entityId),
+        )
+      ) return;
       const service = current?.state === "on" ? "turn_off" : "turn_on";
       await this._callService("switch", service, { entity_id: entityId });
     }
@@ -738,10 +850,13 @@ export class SafeSwitchesCard extends BaseElement {
       const expires = Number(element.dataset.expires);
       if (!Number.isFinite(expires)) continue;
       const remaining = expires - now;
-      element.textContent =
-        remaining > 0
-          ? `${formatRemaining(remaining)} ${t.remaining}`
-          : t.relocking;
+      const bar = element.nextElementSibling;
+      if (bar?.tagName === "PROGRESS") {
+        bar.value = Math.max(0, remaining / 1000);
+      }
+      element.textContent = remaining > 0
+        ? `${formatRemaining(remaining)} ${t.remaining}`
+        : t.relocking;
     }
   }
 }
@@ -750,6 +865,65 @@ if (
   typeof customElements !== "undefined" &&
   !customElements.get(CARD_TAG)
 ) {
+  customElements.define(
+    "safe-switches-editor",
+    class extends BaseElement {
+      setConfig(config) {
+        this.config = config;
+        this.update();
+      }
+      set hass(value) {
+        this._hass = value;
+        this.update();
+      }
+      update() {
+        if (!this.config || !this._hass) return;
+        if (!this.form) {
+          this.form = document.createElement("ha-form");
+          this.append(this.form);
+          this.form.schema = [
+            { name: "title", selector: { text: {} } },
+            {
+              name: "unlock_duration",
+              selector: {
+                number: { min: 0, max: 86400, step: 1, mode: "box" },
+              },
+            },
+            { name: "areas", selector: { area: { multiple: true } } },
+            {
+              name: "entities",
+              selector: { entity: { domain: "switch", multiple: true } },
+            },
+            ...["compact", "confirm"].map((name) => ({
+              name,
+              selector: { boolean: {} },
+            })),
+          ];
+          this.form.addEventListener("value-changed", (e) => {
+            this.config = { ...e.detail.value, type: this.config.type };
+            this.dispatchEvent(
+              new CustomEvent("config-changed", {
+                detail: { config: this.config },
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          });
+        }
+        const t = getTranslations(getLanguage(this._hass));
+        this.form.computeLabel = ({ name }) =>
+          t[
+            ({
+              title: "titleLabel",
+              confirm: "ask",
+              unlock_duration: "duration",
+            })[name] || name
+          ];
+        this.form.hass = this._hass;
+        this.form.data = this.config;
+      }
+    },
+  );
   customElements.define(CARD_TAG, SafeSwitchesCard);
 }
 

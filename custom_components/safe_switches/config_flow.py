@@ -15,7 +15,12 @@ from homeassistant.config_entries import (
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.selector import BooleanSelector, EntitySelector
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    EntitySelector,
+    NumberSelector,
+    SelectSelector,
+)
 
 from .const import CONF_ENTITIES, CONF_HIDE_SOURCES, DOMAIN, NAME
 from .registry import async_delete_source_issue, async_restore_source_visibility
@@ -157,23 +162,18 @@ class SafeSwitchesOptionsFlow(OptionsFlowWithReload):
             entities = _normalise_entities(user_input.get(CONF_ENTITIES))
             errors = _validate_entities(self.hass, entities)
             if not errors:
-                old_entities = set(current.get(CONF_ENTITIES, []))
-                removed_entities = old_entities - set(entities)
-                for source_entity_id in removed_entities:
-                    async_restore_source_visibility(self.hass, source_entity_id)
-                    async_delete_source_issue(self.hass, source_entity_id)
-
-                hide_sources = bool(user_input.get(CONF_HIDE_SOURCES, True))
-                if not hide_sources:
-                    for source_entity_id in entities:
-                        async_restore_source_visibility(self.hass, source_entity_id)
-
-                return self.async_create_entry(
-                    data={
-                        CONF_ENTITIES: entities,
-                        CONF_HIDE_SOURCES: hide_sources,
-                    }
-                )
+                self.pending = {
+                    CONF_ENTITIES: entities,
+                    CONF_HIDE_SOURCES: bool(user_input.get(CONF_HIDE_SOURCES, True)),
+                }
+                rules = {
+                    k: v for k, v in current.get("rules", {}).items() if k in entities
+                }
+                if rules:
+                    self.pending["rules"] = rules
+                if user_input.get("edit_rule"):
+                    return await self.async_step_rule()
+                return self.finish()
 
         defaults = user_input or {
             CONF_ENTITIES: _existing_entities(
@@ -185,6 +185,7 @@ class SafeSwitchesOptionsFlow(OptionsFlowWithReload):
             step_id="init",
             data_schema=vol.Schema(
                 {
+                    vol.Optional("edit_rule", default=False): BooleanSelector(),
                     vol.Required(
                         CONF_ENTITIES,
                         default=defaults.get(CONF_ENTITIES, []),
@@ -201,3 +202,56 @@ class SafeSwitchesOptionsFlow(OptionsFlowWithReload):
             ),
             errors=errors,
         )
+
+    async def async_step_rule(self, user_input=None):
+        if user_input is not None:
+            self.selected = user_input["source"]
+            return await self.async_step_settings()
+        return self.async_show_form(
+            step_id="rule",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("source"): SelectSelector(
+                        {"options": self.pending[CONF_ENTITIES]}
+                    )
+                }
+            ),
+        )
+
+    async def async_step_settings(self, user_input=None):
+        if user_input is not None:
+            self.pending.setdefault("rules", {})[self.selected] = dict(user_input)
+            return self.finish()
+        rule = self.pending.get("rules", {}).get(self.selected, {})
+        return self.async_show_form(
+            step_id="settings",
+            description_placeholders={"source": self.selected},
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "direction", default=rule.get("direction", "both")
+                    ): SelectSelector(
+                        {
+                            "options": ["both", "turn_on", "turn_off"],
+                            "translation_key": "direction",
+                        }
+                    ),
+                    vol.Required(
+                        "once", default=rule.get("once", False)
+                    ): BooleanSelector(),
+                    vol.Required(
+                        "seconds", default=rule.get("seconds", 0)
+                    ): NumberSelector(
+                        {"min": 0, "max": 86400, "step": 1, "mode": "box"}
+                    ),
+                }
+            ),
+        )
+
+    def finish(self):
+        for source in set(self.config_entry.options[CONF_ENTITIES]) - set(
+            self.pending[CONF_ENTITIES]
+        ):
+            async_restore_source_visibility(self.hass, self.config_entry, source)
+            async_delete_source_issue(self.hass, source)
+        return self.async_create_entry(data=self.pending)

@@ -27,7 +27,22 @@
         "description": "Wähle die Switches aus, die vor versehentlichem Schalten in Dashboards geschützt werden sollen.",
         "data": {
           "entities": "Geschützte Switches",
-          "hide_sources": "Original-Switches in der Oberfläche verstecken"
+          "hide_sources": "Original-Switches in der Oberfläche verstecken",
+          "edit_rule": "Schutzregel bearbeiten"
+        }
+      },
+      "rule": {
+        "title": "Schalter auswählen",
+        "data": {
+          "source": "Originalschalter"
+        }
+      },
+      "settings": {
+        "title": "{source}",
+        "data": {
+          "direction": "Geschützte Richtung",
+          "once": "Nur eine geschützte Aktion erlauben",
+          "seconds": "Freigabedauer in Sekunden (0 übernimmt Kartenwert)"
         }
       }
     },
@@ -67,7 +82,20 @@
         "duration": {
           "name": "Dauer",
           "description": "Sekunden bis zur automatischen Sperre. Ohne Angabe bleibt der Switch bis zum manuellen Sperren oder bis zum Neustart von Home Assistant freigegeben."
+        },
+        "once": {
+          "name": "Einmalig",
+          "description": "Nach einem geschützten Befehl wieder sperren."
         }
+      }
+    }
+  },
+  "selector": {
+    "direction": {
+      "options": {
+        "both": "Beide",
+        "turn_on": "Einschalten",
+        "turn_off": "Ausschalten"
       }
     }
   }

@@ -173,10 +173,13 @@ Deno.test("normalizeConfig applies defaults and validates duration", () => {
     title: null,
     unlockDuration: 300,
   });
-  assert.deepEqual(normalizeConfig({ title: "  Schalter  ", unlock_duration: 900 }), {
-    title: "Schalter",
-    unlockDuration: 900,
-  });
+  assert.deepEqual(
+    normalizeConfig({ title: "  Schalter  ", unlock_duration: 900 }),
+    {
+      title: "Schalter",
+      unlockDuration: 900,
+    },
+  );
   assert.equal(normalizeConfig({ unlock_duration: null }).unlockDuration, null);
   assert.equal(normalizeConfig({ unlock_duration: 0 }).unlockDuration, null);
   assert.equal(normalizeConfig({ unlock_duration: -5 }).unlockDuration, 300);
@@ -227,7 +230,10 @@ Deno.test("card renders locked switches with disabled toggle and release button"
   assert.match(html, /Küche/);
   assert.match(html, /Ohne Raum/);
   assert.match(html, /Freigeben \(5 Min\)/);
-  assert.match(html, /data-action="toggle" data-entity="switch\.plug_kitchen" disabled/);
+  assert.match(
+    html,
+    /data-action="toggle" data-entity="switch\.plug_kitchen" disabled/,
+  );
   assert.match(html, /Gesperrt/);
   assert.match(html, /Freigegeben/);
   assert.match(html, /Nicht verfügbar/);
@@ -302,5 +308,34 @@ Deno.test("card shows an error banner when a service call fails", async () => {
   await clickAction(card, "lock", "switch.plug_kitchen");
   assert.match(card.shadowRoot.innerHTML, /Aktion fehlgeschlagen/);
   assert.match(card.shadowRoot.innerHTML, /The switch is locked/);
+  card.disconnectedCallback();
+});
+
+Deno.test("filtered locking, directional protection and single use", async () => {
+  const hass = makeHass();
+  const id = "switch.plug_kitchen";
+  Object.assign(hass.states[id].attributes, {
+    protection: "turn_on",
+    default_seconds: 45,
+  });
+  const calls = [];
+  hass.callService = (...args) => calls.push(args);
+  const card = createCard(hass, {
+    areas: ["kitchen"],
+    entities: [id],
+    compact: true,
+  });
+  assert.doesNotMatch(
+    card.shadowRoot.innerHTML,
+    /Drucker|data-entity="switch.plug_kitchen" disabled/,
+  );
+  assert.match(card.shadowRoot.innerHTML, /45 s/);
+  await clickAction(card, "once", id, 45);
+  await clickAction(card, "lock-all");
+  assert.deepEqual(calls, [
+    ["safe_switches", "unlock", { entity_id: id, once: true, duration: 45 }],
+    ["safe_switches", "lock", { entity_id: [id] }],
+  ]);
+  assert.equal(normalizeConfig({ unlock_duration: 86401 }).unlockDuration, 300);
   card.disconnectedCallback();
 });

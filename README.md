@@ -1,4 +1,8 @@
-# Safe Switches
+# <img src="docs/icon.svg" width="40" alt=""> Safe Switches
+
+[Deutsch](README.de.md) · [Release notes](CHANGELOG.md)
+
+![German card preview with sample switches](docs/card.png)
 
 A Home Assistant custom integration and bundled Lovelace card that protect
 `switch.*` entities from accidental toggling on dashboards and in voice
@@ -12,7 +16,7 @@ system. It has no PIN, no admin restriction and no per-user permissions.
 
 - Creates one guarded wrapper `switch.*` entity for every protected source
   switch (`switch.<name>_geschuetzt` by default).
-- Locked wrappers reject `turn_on`, `turn_off` and `toggle` with a translated
+- By default, locked wrappers reject `turn_on`, `turn_off` and `toggle` with a translated
   error message.
 - Locked wrappers start locked after every Home Assistant restart.
 - Unlocking a wrapper allows switching it for a chosen duration, or until it is
@@ -24,7 +28,7 @@ system. It has no PIN, no admin restriction and no per-user permissions.
   room, with **Freigeben** (release), duration menu and **Sperren** (lock).
 - UI and error messages are translated to German and English.
 
-## Requirements
+Wrapper names use the Home Assistant system language. English names use `(protected)`. Existing entity IDs are retained.\n\n## Requirements
 
 - Home Assistant **2026.12.0** or newer (2026.12.3 tested reference release).
 - `frontend` and `http` integrations (part of the default Home Assistant setup).
@@ -70,6 +74,21 @@ Everything is configured through the UI:
   If a protected switch disappears, a repair issue tells you which one is
   missing.
 
+### Per-switch rules
+
+Open Configure, enable Edit a protection rule, choose a source and save its
+direction, single-use setting and preferred duration. Repeat for other switches.
+Protecting only turn_off permits turning a device on while locked. Toggle follows
+the current source state. The first protected command consumes a single-use
+release before forwarding, even if the device fails. An unprotected command
+does not consume it. A positive duration overrides the card default only.
+Changing options reloads the integration and locks all wrappers.
+
+On upgrade from 0.1.0, check previously hidden switches manually. Older versions
+did not record who hid them. Registered sources follow renames after the first
+1.0 setup. For a replacement with a different registry ID, remove the old
+selection and save before adding the replacement.
+
 ## Lovelace card
 
 The integration serves and registers the card automatically as a frontend extra
@@ -86,6 +105,10 @@ unlock_duration: 300      # optional, seconds; default 300
 
 | Option | Type | Description |
 | --- | --- | --- |
+| `areas` | list | Area IDs to include. |
+| `entities` | list | Source or wrapper IDs. Both filters apply together. Empty lists show all. |
+| `confirm` | boolean | Ask before switching from this card. |
+| `compact` | boolean | Reduce spacing. |
 | `title` | string | Optional card heading. Defaults to the localized title. |
 | `unlock_duration` | number \| null | Default release duration in seconds when pressing **Freigeben**. Defaults to `300` (5 minutes). Use `0` or `null` for a permanent release until locked manually or restart. |
 
@@ -94,7 +117,7 @@ unlock_duration: 300      # optional, seconds; default 300
 - Only protected wrappers are shown, grouped by the source switch's room
   (`area_id` on the source entity or its device). Switches without a room appear
   under **Ohne Raum** at the end.
-- **Locked:** the toggle is disabled; **Freigeben** releases the wrapper for the
+- **Locked:** the toggle is disabled for protected directions; **Freigeben** releases the wrapper for the
   default duration; the dropdown offers 1, 5, 15 and 60 minutes plus
   **Dauerhaft** (until locked or Home Assistant restarts).
 - **Released:** the toggle is active, the row shows the remaining time (if
@@ -103,7 +126,7 @@ unlock_duration: 300      # optional, seconds; default 300
   disabled.
 - Clicking the switch name opens the normal more-info dialog for the wrapper.
 
-Releasing a wrapper applies globally to that wrapper on all dashboards until the
+Choose Single use in the menu to allow one protected command for at most the default duration. Lock visible switches applies only to the filtered list.\n\nReleasing a wrapper applies globally to that wrapper on all dashboards until the
 timer expires, it is locked manually, or Home Assistant restarts.
 
 ## Services (actions)
@@ -114,7 +137,7 @@ The integration registers two actions:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `duration` | no | Seconds until the wrapper locks again, `1`–`86400`. Omit for permanent release until manual lock or restart. |
+| `once` | no | Set true for one protected command. A configured single-use rule always applies. |\n| `duration` | no | Seconds until the wrapper locks again, `1`–`86400`. Omit for permanent release until manual lock or restart. |
 
 ### `safe_switches.lock`
 
@@ -189,6 +212,13 @@ The test harness currently pins Home Assistant 2026.10.4 through
 targets Home Assistant 2026.12.0+ and only uses APIs available there. The
 `requirements_test.txt` pins `habluetooth==7.1.2` because newer releases are not
 compatible with that harness.
+
+Run the separate target smoke test and build the installation archive with
+
+```bash
+uv run --no-project --python 3.14.2 --with homeassistant==2026.12.3 python -m tests.smoke_target
+python3 scripts/package.py
+```
 
 ## License
 

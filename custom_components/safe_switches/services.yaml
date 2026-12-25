@@ -9,6 +9,10 @@ unlock:
     entity:
       domain: switch
   fields:
+    once:
+      required: false
+      selector:
+        boolean: {}
     duration:
       required: false
       selector:

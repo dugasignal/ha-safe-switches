@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 from custom_components.safe_switches.const import VERSION
@@ -21,6 +22,8 @@ def test_manifest_matches_const_version() -> None:
     manifest = _load_json(INTEGRATION_DIR / "manifest.json")
     assert manifest["domain"] == "safe_switches"
     assert manifest["config_flow"] is True
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+    assert project["project"]["version"] == VERSION
     assert manifest["version"] == VERSION
     assert "frontend" in manifest["dependencies"]
     assert "http" in manifest["dependencies"]

@@ -47,7 +47,7 @@ async def test_guard_mirrors_source_and_is_locked_by_default(
     assert guard.attributes[ATTR_SOURCE_ENTITY_ID] == plug
     assert guard.attributes[ATTR_LOCKED] is True
     assert guard.attributes[ATTR_UNLOCK_EXPIRES_AT] is None
-    assert guard.attributes["friendly_name"] == "Kühlschrank (geschützt)"
+    assert guard.attributes["friendly_name"] == "Kühlschrank (protected)"
 
     ent_reg = er.async_get(hass)
     assert ent_reg.async_get(plug).hidden_by == er.RegistryEntryHider.INTEGRATION
@@ -341,3 +341,99 @@ async def test_missing_source_creates_repair_issue(
     await hass.async_block_till_done()
     assert issue_reg.async_get_issue(DOMAIN, issue_id) is None
     assert len(guard_entities()) == 1
+
+
+async def test_once_and_late_timer(hass, add_source_switch, make_entry):
+    source = add_source_switch("switch.fridge")
+    entry = make_entry([source])
+    await _setup_entry(hass, entry)
+    guard = hass.data[DOMAIN][entry.entry_id].entities[source]
+    await hass.services.async_call(
+        DOMAIN, SERVICE_UNLOCK, {"entity_id": source, "once": True}, blocking=True
+    )
+    with patch.object(guard, "_async_call_source", new=AsyncMock()) as forward:
+        await guard.async_turn_on()
+        with pytest.raises(ServiceValidationError):
+            await guard.async_turn_on()
+        guard.unlock(10)
+        with (
+            patch.object(
+                dt_util, "utcnow", return_value=dt_util.utcnow() + timedelta(seconds=11)
+            ),
+            pytest.raises(ServiceValidationError),
+        ):
+            await guard.async_turn_off()
+        forward.assert_awaited_once_with("turn_on")
+
+
+async def test_foreign_hidden(hass, add_source_switch, make_entry):
+    source = add_source_switch("switch.fridge")
+    registry = er.async_get(hass)
+    registry.async_update_entity(source, hidden_by=er.RegistryEntryHider.INTEGRATION)
+    entry = make_entry([source])
+    await _setup_entry(hass, entry)
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert registry.async_get(source).hidden_by == er.RegistryEntryHider.INTEGRATION
+
+
+async def test_rename_keeps_wrapper(
+    hass, add_source_switch, make_entry, guard_entities
+):
+    source = add_source_switch("switch.fridge")
+    entry = make_entry([source])
+    await _setup_entry(hass, entry)
+    before = guard_entities()
+    er.async_get(hass).async_update_entity(source, new_entity_id="switch.cold")
+    await hass.async_block_till_done()
+    assert entry.options["entities"] == ["switch.cold"]
+    assert before == guard_entities()
+    assert hass.states.get(before[0]).attributes[ATTR_SOURCE_ENTITY_ID] == "switch.cold"
+
+
+async def test_direction_rule_flow(hass, add_source_switch, make_entry):
+    source = add_source_switch("switch.fridge", state="off")
+    entry = make_entry([source])
+    await _setup_entry(hass, entry)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    for data in [
+        {"entities": [source], "hide_sources": True, "edit_rule": True},
+        {"source": source},
+        {"direction": "turn_off", "once": True, "seconds": 60},
+    ]:
+        result = await flow.async_configure(result["flow_id"], data)
+    await hass.async_block_till_done()
+    guard = hass.data[DOMAIN][entry.entry_id].entities[source]
+    with patch.object(guard, "_async_call_source", new=AsyncMock()) as forward:
+        await guard.async_toggle()
+        forward.assert_awaited_once_with("turn_on")
+        with pytest.raises(ServiceValidationError):
+            await guard.async_turn_off()
+        guard.unlock()
+        await guard.async_turn_off()
+        with pytest.raises(ServiceValidationError):
+            await guard.async_turn_off()
+
+
+async def test_replacement_is_not_adopted(
+    hass, add_source_switch, make_entry, guard_entities
+):
+    source = add_source_switch("switch.fridge")
+    entry = make_entry([source])
+    await _setup_entry(hass, entry)
+    registry = er.async_get(hass)
+    registry.async_remove(source)
+    hass.states.async_remove(source)
+    await hass.async_block_till_done()
+    replacement = registry.async_get_or_create(
+        "switch", "demo", "replacement", suggested_object_id="fridge"
+    )
+    assert replacement.entity_id == source
+    hass.states.async_set(source, "on")
+    await hass.async_block_till_done()
+    assert registry.async_get(source).hidden_by is None
+    assert hass.states.get(guard_entities()[0]).state == "unavailable"
+    guard = hass.data[DOMAIN][entry.entry_id].entities[source]
+    guard.unlock()
+    with pytest.raises(ServiceValidationError):
+        await guard.async_turn_off()

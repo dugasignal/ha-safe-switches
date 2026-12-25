@@ -23,6 +23,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
@@ -61,7 +62,7 @@ async def async_setup_entry(
     runtime: SafeSwitchesRuntime = hass.data[DOMAIN][entry.entry_id]
     entities: list[SafeSwitchEntity] = []
     for source_entity_id in entry.options.get(CONF_ENTITIES, []):
-        entity = SafeSwitchEntity(hass, source_entity_id)
+        entity = SafeSwitchEntity(hass, source_entity_id, entry)
         runtime.entities[source_entity_id] = entity
         entities.append(entity)
     async_add_entities(entities)
@@ -72,19 +73,32 @@ class SafeSwitchEntity(SwitchEntity):
 
     _attr_should_poll = False
 
-    def __init__(self, hass: HomeAssistant, source_entity_id: str) -> None:
+    def __init__(
+        self, hass: HomeAssistant, source_entity_id: str, entry: ConfigEntry
+    ) -> None:
         """Initialise the guard for a source switch."""
+        self.rule = entry.options.get("rules", {}).get(source_entity_id, {})
+        self.ref = entry.data.get("refs", {}).get(source_entity_id)
         self._source_entity_id = source_entity_id
         self._source_state: State | None = None
+        self.seconds = None
+        self.once = False
         self._locked = True
         self._unlock_timer: CALLBACK_TYPE | None = None
         self._unlock_expires_at: datetime | None = None
         self._source_extra_attributes: dict[str, Any] = {}
 
         self._attr_unique_id = source_entity_id
-        self._attr_name = f"{self._source_display_name(hass)} (geschützt)"
+        suffix = "geschützt" if hass.config.language.startswith("de") else "protected"
+        self._attr_name = f"{self._source_display_name(hass)} ({suffix})"
 
-        self._sync_from_source(hass.states.get(source_entity_id))
+        self._sync_from_source(
+            hass.states.get(source_entity_id)
+            if not self.ref
+            or getattr(er.async_get(hass).async_get(source_entity_id), "id", None)
+            == self.ref
+            else None
+        )
 
     def _source_display_name(self, hass: HomeAssistant) -> str:
         """Return the friendly name of the source switch."""
@@ -135,6 +149,11 @@ class SafeSwitchEntity(SwitchEntity):
         attrs = dict(self._source_extra_attributes)
         attrs[ATTR_MANAGED] = True
         attrs[ATTR_SOURCE_ENTITY_ID] = self._source_entity_id
+        attrs["protection"] = self.rule.get("direction", "both")
+        attrs["single_use"] = self.once
+        attrs["default_once"] = self.rule.get("once", False)
+        attrs["default_seconds"] = self.rule.get("seconds", 0)
+        attrs["release_seconds"] = self.seconds
         attrs[ATTR_LOCKED] = self._locked
         attrs[ATTR_UNLOCK_EXPIRES_AT] = (
             self._unlock_expires_at.isoformat()
@@ -152,6 +171,15 @@ class SafeSwitchEntity(SwitchEntity):
     @callback
     def _sync_from_source(self, state: State | None) -> None:
         """Copy state and selected attributes from the source switch."""
+        if (
+            self.ref
+            and self.hass
+            and getattr(
+                er.async_get(self.hass).async_get(self._source_entity_id), "id", None
+            )
+            != self.ref
+        ):
+            state = None
         self._source_state = state
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             self._attr_is_on = None
@@ -182,8 +210,12 @@ class SafeSwitchEntity(SwitchEntity):
             if key not in _RESERVED_ATTRIBUTES
         }
 
-    def _raise_if_locked(self) -> None:
+    def _raise_if_locked(self, service: str) -> None:
         """Reject a command while the guard is locked."""
+        if self._unlock_expires_at and dt_util.utcnow() >= self._unlock_expires_at:
+            self.lock()
+        if self.rule.get("direction", "both") not in ("both", service):
+            return
         if self._locked:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
@@ -193,11 +225,27 @@ class SafeSwitchEntity(SwitchEntity):
                 },
             )
 
+        if self.once:
+            self.lock()
+
     async def _async_call_source(self, service: str) -> None:
         """Forward a command to the source switch."""
-        if self._source_state is None or self._source_state.state in (
-            STATE_UNAVAILABLE,
-            STATE_UNKNOWN,
+        if (
+            (
+                self.ref
+                and getattr(
+                    er.async_get(self.hass).async_get(self._source_entity_id),
+                    "id",
+                    None,
+                )
+                != self.ref
+            )
+            or self._source_state is None
+            or self._source_state.state
+            in (
+                STATE_UNAVAILABLE,
+                STATE_UNKNOWN,
+            )
         ):
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
@@ -216,31 +264,41 @@ class SafeSwitchEntity(SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the source switch on when unlocked."""
-        self._raise_if_locked()
+        self._raise_if_locked("turn_on")
         await self._async_call_source("turn_on")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the source switch off when unlocked."""
-        self._raise_if_locked()
+        self._raise_if_locked("turn_off")
         await self._async_call_source("turn_off")
 
     async def async_toggle(self, **kwargs: Any) -> None:
         """Toggle the source switch when unlocked."""
-        self._raise_if_locked()
+        if self.rule.get("direction", "both") != "both":
+            if self.is_on:
+                await self.async_turn_off()
+            else:
+                await self.async_turn_on()
+            return
+        self._raise_if_locked("toggle")
         await self._async_call_source("toggle")
 
     @callback
     def lock(self) -> None:
         """Lock the guard immediately."""
         self._cancel_unlock_timer()
+        self.seconds = None
+        self.once = False
         self._locked = True
         self._unlock_expires_at = None
         self._write_state_if_added()
 
     @callback
-    def unlock(self, duration: int | None = None) -> None:
+    def unlock(self, duration: int | None = None, *, once: bool = False) -> None:
         """Allow switching for a duration, or until locked again."""
         self._cancel_unlock_timer()
+        self.once = once or self.rule.get("once", False)
+        self.seconds = duration
         self._locked = False
         if duration is None:
             self._unlock_expires_at = None
@@ -256,6 +314,8 @@ class SafeSwitchEntity(SwitchEntity):
         """Relock after a timed unlock expired."""
         self._unlock_timer = None
         self._unlock_expires_at = None
+        self.seconds = None
+        self.once = False
         self._locked = True
         self._write_state_if_added()
 

@@ -1,0 +1,16 @@
+# Release notes
+
+## 1.0.0 · 2026-12-25
+
+- Choose which direction to guard, allow one protected command and set a preferred card duration per switch.
+- Check expiration before forwarding commands. Track registered sources across renames and reject replacements with a different registry ID.
+- Add a visual card editor, filters, compact layout, confirmation, progress and locking of visible switches.
+- Localize wrapper names and provide English and German setup guides.
+
+### Upgrade from 0.1.0
+
+Check previously hidden entities manually. Safe Switches now restores only sources it recorded hiding itself. Existing rules default to protecting both directions. Reloading locks all wrappers. Refresh the browser after updating.
+
+## 0.1.0
+
+Initial guarded switches, lock and unlock services, UI configuration and bundled card.
