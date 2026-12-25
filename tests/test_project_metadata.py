@@ -20,6 +20,12 @@ def _load_json(path: Path) -> dict:
 def test_manifest_matches_const_version() -> None:
     """The manifest version and required metadata stay in sync."""
     manifest = _load_json(INTEGRATION_DIR / "manifest.json")
+    assert list(manifest) == [
+        "domain",
+        "name",
+        *sorted(manifest.keys() - {"domain", "name"}),
+    ]
+    assert "helpers" in manifest["categories"]
     assert manifest["domain"] == "safe_switches"
     assert manifest["config_flow"] is True
     project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
