@@ -28,7 +28,10 @@ system. It has no PIN, no admin restriction and no per-user permissions.
   room, with **Freigeben** (release), duration menu and **Sperren** (lock).
 - UI and error messages are translated to German and English.
 
-Wrapper names use the Home Assistant system language. English names use `(protected)`. Existing entity IDs are retained.\n\n## Requirements
+Wrapper names use the Home Assistant system language. English names use
+`(protected)`. Existing entity IDs are retained.
+
+## Requirements
 
 - Home Assistant **2026.12.0** or newer (2026.12.3 tested reference release).
 - `frontend` and `http` integrations (part of the default Home Assistant setup).
@@ -129,7 +132,10 @@ unlock_duration: 300      # optional, seconds; default 300
   disabled.
 - Clicking the switch name opens the normal more-info dialog for the wrapper.
 
-Choose Single use in the menu to allow one protected command for at most the default duration. Lock visible switches applies only to the filtered list.\n\nReleasing a wrapper applies globally to that wrapper on all dashboards until the
+Choose **Single use** in the menu to allow one protected command for at most
+the default duration. **Lock visible switches** applies only to the filtered list.
+
+Releasing a wrapper applies globally to that wrapper on all dashboards until the
 timer expires, it is locked manually, or Home Assistant restarts.
 
 ## Services (actions)
@@ -140,7 +146,8 @@ The integration registers two actions:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `once` | no | Set true for one protected command. A configured single-use rule always applies. |\n| `duration` | no | Seconds until the wrapper locks again, `1`–`86400`. Omit for permanent release until manual lock or restart. |
+| `once` | no | Set true for one protected command. A configured single-use rule always applies. |
+| `duration` | no | Seconds until the wrapper locks again, `1`–`86400`. Omit for permanent release until manual lock or restart. |
 
 ### `safe_switches.lock`
 

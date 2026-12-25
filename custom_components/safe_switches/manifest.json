@@ -2,7 +2,7 @@
   "domain": "safe_switches",
   "name": "Safe Switches",
   "categories": ["helpers", "plugs_switches"],
-  "codeowners": ["@nocci"],
+  "codeowners": ["@dugasignal"],
   "config_flow": true,
   "dependencies": ["frontend", "http"],
   "documentation": "https://devnoc.de/nocci/ha-safe-switches",
