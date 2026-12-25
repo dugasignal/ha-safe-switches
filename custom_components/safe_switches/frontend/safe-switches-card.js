@@ -1,0 +1,768 @@
+/**
+ * Safe Switches Lovelace card.
+ *
+ * Plain ES module without build step so it can be served directly by the
+ * Safe Switches integration.
+ */
+
+const CARD_TAG = "safe-switches-card";
+const CARD_TYPE = "safe-switches-card";
+const MANAGED_ATTR = "safe_switches_managed";
+const SOURCE_ATTR = "source_entity_id";
+const LOCKED_ATTR = "locked";
+const EXPIRES_ATTR = "unlock_expires_at";
+const DEFAULT_UNLOCK_DURATION = 300;
+const DURATION_OPTIONS = [60, 300, 900, 3600];
+const NO_AREA_KEY = "__no_area__";
+
+const TRANSLATIONS = {
+  en: {
+    title: "Safe Switches",
+    noArea: "No room",
+    emptyTitle: "No protected switches",
+    emptyHint:
+      "Select switches under Settings → Devices & services → Safe Switches → Configure.",
+    locked: "Locked",
+    unlocked: "Released",
+    unavailable: "Unavailable",
+    on: "On",
+    off: "Off",
+    release: "Release",
+    releasePermanent: "Release permanently",
+    lock: "Lock",
+    moreDurations: "Other durations",
+    durationMenuTitle: "Release for how long?",
+    permanent: "Permanently",
+    untilLocked: "until locked or restart",
+    relocking: "Locking…",
+    remaining: "left",
+    secondsShort: "s",
+    minutesShort: "min",
+    hourShort: "h",
+    toggleOn: "Switch on",
+    toggleOff: "Switch off",
+    lockedHint: "Release this switch first",
+    defaultBadge: "default",
+    dismiss: "Dismiss",
+    errorPrefix: "Action failed",
+  },
+  de: {
+    title: "Sichere Schalter",
+    noArea: "Ohne Raum",
+    emptyTitle: "Keine geschützten Switches",
+    emptyHint:
+      "Wähle Switches unter Einstellungen → Geräte & Dienste → Safe Switches → Konfigurieren aus.",
+    locked: "Gesperrt",
+    unlocked: "Freigegeben",
+    unavailable: "Nicht verfügbar",
+    on: "An",
+    off: "Aus",
+    release: "Freigeben",
+    releasePermanent: "Dauerhaft freigeben",
+    lock: "Sperren",
+    moreDurations: "Weitere Dauer",
+    durationMenuTitle: "Wie lange freigeben?",
+    permanent: "Dauerhaft",
+    untilLocked: "bis zum Sperren oder Neustart",
+    relocking: "Wird gesperrt…",
+    remaining: "übrig",
+    secondsShort: "s",
+    minutesShort: "Min",
+    hourShort: "Std",
+    toggleOn: "Einschalten",
+    toggleOff: "Ausschalten",
+    lockedHint: "Zum Schalten zuerst freigeben",
+    defaultBadge: "Standard",
+    dismiss: "Schließen",
+    errorPrefix: "Aktion fehlgeschlagen",
+  },
+};
+
+export function getLanguage(hass) {
+  const raw =
+    (hass && (hass.language || (hass.locale && hass.locale.language))) || "en";
+  return String(raw).toLowerCase().startsWith("de") ? "de" : "en";
+}
+
+export function getTranslations(language) {
+  return TRANSLATIONS[language] || TRANSLATIONS.en;
+}
+
+function formatNumber(value) {
+  return Number.isInteger(value)
+    ? String(value)
+    : value.toFixed(1).replace(/\.0$/, "");
+}
+
+export function formatDuration(seconds, t) {
+  if (seconds === null || seconds === undefined) return t.permanent;
+  if (seconds < 60) return `${formatNumber(seconds)} ${t.secondsShort}`;
+  if (seconds < 3600) return `${formatNumber(seconds / 60)} ${t.minutesShort}`;
+  return `${formatNumber(seconds / 3600)} ${t.hourShort}`;
+}
+
+export function formatRemaining(milliseconds) {
+  const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const two = (value) => String(value).padStart(2, "0");
+  if (hours > 0) return `${hours}:${two(minutes)}:${two(seconds)}`;
+  return `${minutes}:${two(seconds)}`;
+}
+
+export function normalizeConfig(config = {}) {
+  const rawDuration = config.unlock_duration;
+  let unlockDuration = DEFAULT_UNLOCK_DURATION;
+  if (rawDuration === null || rawDuration === 0) {
+    unlockDuration = null;
+  } else if (
+    rawDuration !== undefined &&
+    Number.isFinite(Number(rawDuration)) &&
+    Number(rawDuration) > 0
+  ) {
+    unlockDuration = Number(rawDuration);
+  }
+  const title =
+    typeof config.title === "string" && config.title.trim()
+      ? config.title.trim()
+      : null;
+  return { title, unlockDuration };
+}
+
+function resolveAreaId(hass, wrapperEntityId, sourceEntityId) {
+  const registry = (hass && hass.entities) || {};
+  const candidates = [registry[sourceEntityId], registry[wrapperEntityId]];
+  for (const entry of candidates) {
+    if (!entry) continue;
+    if (entry.area_id) return entry.area_id;
+    const device = entry.device_id ? hass.devices?.[entry.device_id] : null;
+    if (device?.area_id) return device.area_id;
+  }
+  return null;
+}
+
+export function buildGroups(hass, t) {
+  const states = (hass && hass.states) || {};
+  const language = getLanguage(hass);
+  const groups = new Map();
+
+  for (const state of Object.values(states)) {
+    if (!state?.entity_id?.startsWith("switch.")) continue;
+    const attrs = state.attributes || {};
+    if (attrs[MANAGED_ATTR] !== true) continue;
+
+    const sourceEntityId = attrs[SOURCE_ATTR] || null;
+    const sourceState = sourceEntityId ? states[sourceEntityId] : null;
+    const name =
+      sourceState?.attributes?.friendly_name ||
+      attrs.friendly_name ||
+      state.entity_id;
+
+    const areaId = resolveAreaId(hass, state.entity_id, sourceEntityId);
+    const areaKey = areaId || NO_AREA_KEY;
+    if (!groups.has(areaKey)) {
+      groups.set(areaKey, {
+        key: areaKey,
+        name: areaId
+          ? hass.areas?.[areaId]?.name || areaId
+          : t.noArea,
+        noArea: !areaId,
+        items: [],
+      });
+    }
+
+    const expiresRaw = attrs[EXPIRES_ATTR];
+    const expiresAt = expiresRaw ? Date.parse(expiresRaw) : NaN;
+    const unavailable = state.state === "unavailable" || state.state === "unknown";
+    groups.get(areaKey).items.push({
+      entityId: state.entity_id,
+      sourceEntityId,
+      name,
+      state: state.state,
+      available: !unavailable,
+      isOn: state.state === "on",
+      locked: attrs[LOCKED_ATTR] !== false,
+      expiresAt: Number.isFinite(expiresAt) ? expiresAt : null,
+    });
+  }
+
+  const result = [...groups.values()].sort((left, right) => {
+    if (left.noArea !== right.noArea) return left.noArea ? 1 : -1;
+    return left.name.localeCompare(right.name, language);
+  });
+  for (const group of result) {
+    group.items.sort((left, right) =>
+      left.name.localeCompare(right.name, language),
+    );
+  }
+  return result;
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function lockIcon(locked) {
+  if (locked) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5m0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5h2a3 3 0 0 1 6 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5m-6 12h12v6H6z"/></svg>';
+}
+
+const STYLES = `
+  :host { display: block; }
+  ha-card {
+    overflow: hidden;
+    color: var(--primary-text-color, #212121);
+  }
+  .ss-header {
+    padding: 16px 16px 8px;
+    font-size: 1.25rem;
+    font-weight: 500;
+  }
+  .ss-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 16px 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--error-color, #db4437);
+    color: var(--text-primary-color, #fff);
+    font-size: 0.9rem;
+  }
+  .ss-section { padding: 0 16px 8px; }
+  .ss-area {
+    margin: 10px 0 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--secondary-text-color, #727272);
+  }
+  .ss-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.2));
+  }
+  .ss-row.is-locked .ss-name { opacity: 0.85; }
+  .ss-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+    padding: 2px 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ss-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .ss-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--secondary-text-color, #727272);
+  }
+  .ss-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .ss-badge svg { width: 12px; height: 12px; fill: currentColor; }
+  .ss-badge-locked {
+    color: var(--warning-color, #f57c00);
+    background: rgba(127, 127, 127, 0.12);
+    background: color-mix(in srgb, var(--warning-color, #f57c00) 14%, transparent);
+  }
+  .ss-badge-open {
+    color: var(--primary-color, #03a9f4);
+    background: rgba(127, 127, 127, 0.12);
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 14%, transparent);
+  }
+  .ss-countdown { font-variant-numeric: tabular-nums; }
+  .ss-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .ss-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.35));
+    border-radius: 16px;
+    background: transparent;
+    color: var(--primary-text-color, #212121);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .ss-btn svg { width: 14px; height: 14px; fill: currentColor; }
+  .ss-btn-primary {
+    border-color: var(--primary-color, #03a9f4);
+    background: var(--primary-color, #03a9f4);
+    color: var(--text-primary-color, #fff);
+  }
+  .ss-btn-icon { padding: 4px 8px; min-width: 32px; }
+  .ss-btn:hover { filter: brightness(1.05); }
+  .ss-btn:focus-visible,
+  .ss-toggle:focus-visible,
+  .ss-info:focus-visible,
+  .ss-menu-item:focus-visible,
+  .ss-error button:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: 2px;
+  }
+  .ss-toggle {
+    position: relative;
+    flex: none;
+    width: 42px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: var(--divider-color, #bdbdbd);
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .ss-toggle::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    transition: transform 0.15s ease;
+  }
+  .ss-toggle[aria-checked="true"] {
+    background: var(--primary-color, #03a9f4);
+  }
+  .ss-toggle[aria-checked="true"]::after { transform: translateX(18px); }
+  .ss-toggle:disabled { opacity: 0.4; cursor: not-allowed; }
+  .ss-menu {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 2px 0 4px;
+    padding: 8px;
+    border-radius: 10px;
+    background: var(--secondary-background-color, rgba(127, 127, 127, 0.1));
+  }
+  .ss-menu-title {
+    padding: 2px 6px 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--secondary-text-color, #727272);
+  }
+  .ss-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--primary-text-color, #212121);
+    font: inherit;
+    font-size: 0.86rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ss-menu-item:hover { background: rgba(127, 127, 127, 0.15); }
+  .ss-menu-hint,
+  .ss-menu-default {
+    font-size: 0.72rem;
+    color: var(--secondary-text-color, #727272);
+  }
+  .ss-empty {
+    padding: 8px 16px 20px;
+    color: var(--secondary-text-color, #727272);
+  }
+  .ss-empty-title { font-size: 0.95rem; font-weight: 500; margin-bottom: 4px; }
+  .ss-empty-hint { font-size: 0.84rem; }
+  @media (max-width: 420px) {
+    .ss-row { grid-template-columns: minmax(0, 1fr); }
+    .ss-controls { justify-content: flex-start; }
+  }
+`;
+
+const BaseElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
+
+export class SafeSwitchesCard extends BaseElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._hass = null;
+    this._config = normalizeConfig({});
+    this._menuEntityId = null;
+    this._error = null;
+    this._errorTimer = null;
+    this._countdownTimer = null;
+    this._renderKey = null;
+    this._clickHandler = (event) => {
+      this._handleClick(event);
+    };
+    this.shadowRoot.addEventListener("click", this._clickHandler);
+  }
+
+  static getStubConfig() {
+    return { unlock_duration: DEFAULT_UNLOCK_DURATION };
+  }
+
+  setConfig(config) {
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+      throw new Error("Invalid configuration");
+    }
+    this._config = normalizeConfig(config);
+    this._renderKey = null;
+    this._refresh();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._refresh();
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  connectedCallback() {
+    this._refresh();
+  }
+
+  disconnectedCallback() {
+    this._clearCountdownTimer();
+    if (this._errorTimer) {
+      clearTimeout(this._errorTimer);
+      this._errorTimer = null;
+    }
+  }
+
+  getCardSize() {
+    if (!this._hass) return 1;
+    const language = getLanguage(this._hass);
+    const t = getTranslations(language);
+    const groups = buildGroups(this._hass, t);
+    const items = groups.reduce((count, group) => count + group.items.length, 0);
+    return Math.max(1, Math.ceil((items + groups.length + 1) / 2));
+  }
+
+  _refresh() {
+    if (!this._hass || !this.shadowRoot) return;
+    const language = getLanguage(this._hass);
+    const t = getTranslations(language);
+    const groups = buildGroups(this._hass, t);
+    const key = JSON.stringify({
+      language,
+      config: this._config,
+      menu: this._menuEntityId,
+      error: this._error,
+      groups: groups.map((group) => ({
+        key: group.key,
+        name: group.name,
+        items: group.items.map((item) => [
+          item.entityId,
+          item.name,
+          item.state,
+          item.available,
+          item.locked,
+          item.expiresAt,
+        ]),
+      })),
+    });
+    if (key !== this._renderKey) {
+      this._renderKey = key;
+      this._render(t, groups);
+    }
+    this._syncCountdownTimer();
+  }
+
+  _render(t, groups) {
+    const config = this._config;
+    const title = config.title || t.title;
+    const totalItems = groups.reduce(
+      (count, group) => count + group.items.length,
+      0,
+    );
+    const errorBanner = this._error
+      ? `<div class="ss-error" role="alert">
+          <span>${escapeHtml(t.errorPrefix)}: ${escapeHtml(this._error)}</span>
+          <button class="ss-btn" data-action="dismiss-error">${escapeHtml(t.dismiss)}</button>
+        </div>`
+      : "";
+    const content = totalItems === 0
+      ? `<div class="ss-empty">
+          <div class="ss-empty-title">${escapeHtml(t.emptyTitle)}</div>
+          <div class="ss-empty-hint">${escapeHtml(t.emptyHint)}</div>
+        </div>`
+      : groups
+          .map(
+            (group) => `<section class="ss-section">
+              <h2 class="ss-area">${escapeHtml(group.name)}</h2>
+              ${group.items.map((item) => this._renderRow(item, t)).join("")}
+            </section>`,
+          )
+          .join("");
+
+    this.shadowRoot.innerHTML = `<style>${STYLES}</style>
+      <ha-card>
+        <div class="ss-header">${escapeHtml(title)}</div>
+        ${errorBanner}
+        ${content}
+      </ha-card>`;
+    this._updateCountdowns();
+  }
+
+  _renderRow(item, t) {
+    const id = escapeHtml(item.entityId);
+    const stateText = !item.available
+      ? t.unavailable
+      : item.isOn
+        ? t.on
+        : t.off;
+    const menuOpen = this._menuEntityId === item.entityId;
+    const defaultDuration = this._config.unlockDuration;
+    const defaultLabel = defaultDuration === null
+      ? t.releasePermanent
+      : `${t.release} (${formatDuration(defaultDuration, t)})`;
+    const toggleDisabled = item.locked || !item.available;
+    const toggleTitle = item.locked
+      ? t.lockedHint
+      : item.isOn
+        ? t.toggleOff
+        : t.toggleOn;
+    const countdown =
+      !item.locked && item.expiresAt
+        ? `<span class="ss-countdown" data-expires="${item.expiresAt}"></span>`
+        : !item.locked
+          ? `<span class="ss-menu-hint">${escapeHtml(t.untilLocked)}</span>`
+          : "";
+    const badge = item.locked
+      ? `<span class="ss-badge ss-badge-locked">${lockIcon(true)}${escapeHtml(t.locked)}</span>`
+      : `<span class="ss-badge ss-badge-open">${lockIcon(false)}${escapeHtml(t.unlocked)}</span>`;
+
+    const controls = item.locked
+      ? `<button class="ss-btn ss-btn-primary" data-action="unlock" data-entity="${id}" data-duration="${defaultDuration ?? ""}">${escapeHtml(defaultLabel)}</button>
+         <button class="ss-btn ss-btn-icon" data-action="unlock-menu" data-entity="${id}" aria-label="${escapeHtml(t.moreDurations)}" aria-expanded="${menuOpen}" title="${escapeHtml(t.moreDurations)}">▾</button>`
+      : `<button class="ss-btn" data-action="lock" data-entity="${id}">${lockIcon(true)}${escapeHtml(t.lock)}</button>`;
+
+    const menu = menuOpen
+      ? `<div class="ss-menu" role="menu">
+          <div class="ss-menu-title">${escapeHtml(t.durationMenuTitle)}</div>
+          ${DURATION_OPTIONS.map(
+            (duration) => `<button class="ss-menu-item" role="menuitem" data-action="unlock-option" data-entity="${id}" data-duration="${duration}">
+              <span>${escapeHtml(formatDuration(duration, t))}</span>
+              ${duration === defaultDuration ? `<span class="ss-menu-default">${escapeHtml(t.defaultBadge)}</span>` : ""}
+            </button>`,
+          ).join("")}
+          <button class="ss-menu-item" role="menuitem" data-action="unlock-option" data-entity="${id}" data-duration="">
+            <span>${escapeHtml(t.permanent)}</span>
+            <span class="ss-menu-hint">${escapeHtml(t.untilLocked)}</span>
+          </button>
+        </div>`
+      : "";
+
+    return `<div class="ss-row ${item.locked ? "is-locked" : "is-unlocked"} ${item.available ? "" : "is-unavailable"}">
+      <button class="ss-info" data-action="more-info" data-entity="${id}" title="${escapeHtml(item.name)}">
+        <span class="ss-name">${escapeHtml(item.name)}</span>
+        <span class="ss-meta">
+          <span>${escapeHtml(stateText)}</span>
+          ${badge}
+          ${countdown}
+        </span>
+      </button>
+      <div class="ss-controls">
+        <button class="ss-toggle" role="switch" aria-checked="${item.isOn}" aria-label="${escapeHtml(toggleTitle)}" title="${escapeHtml(toggleTitle)}" data-action="toggle" data-entity="${id}" ${toggleDisabled ? "disabled" : ""}></button>
+        ${controls}
+      </div>
+      ${menu}
+    </div>`;
+  }
+
+  async _handleClick(event) {
+    const actionElement = event.target?.closest?.("[data-action]");
+    if (!actionElement) {
+      if (this._menuEntityId) {
+        this._menuEntityId = null;
+        this._refresh();
+      }
+      return;
+    }
+
+    const action = actionElement.dataset.action;
+    const entityId = actionElement.dataset.entity;
+
+    if (action === "more-info" && entityId) {
+      this.dispatchEvent(
+        new CustomEvent("hass-more-info", {
+          detail: { entityId },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      return;
+    }
+    if (action === "dismiss-error") {
+      this._setError(null);
+      return;
+    }
+    if (action === "unlock-menu" && entityId) {
+      this._menuEntityId = this._menuEntityId === entityId ? null : entityId;
+      this._refresh();
+      return;
+    }
+    if (!entityId) return;
+
+    if (this._menuEntityId && action !== "unlock-option") {
+      this._menuEntityId = null;
+    }
+
+    if (action === "unlock" || action === "unlock-option") {
+      const data = { entity_id: entityId };
+      const rawDuration = actionElement.dataset.duration;
+      if (rawDuration !== undefined && rawDuration !== "") {
+        data.duration = Number(rawDuration);
+      }
+      this._menuEntityId = null;
+      await this._callService("safe_switches", "unlock", data);
+      return;
+    }
+    if (action === "lock") {
+      this._menuEntityId = null;
+      await this._callService("safe_switches", "lock", { entity_id: entityId });
+      return;
+    }
+    if (action === "toggle") {
+      const current = this._hass?.states?.[entityId];
+      const service = current?.state === "on" ? "turn_off" : "turn_on";
+      await this._callService("switch", service, { entity_id: entityId });
+    }
+  }
+
+  async _callService(domain, service, data) {
+    try {
+      await this._hass.callService(domain, service, data);
+      this._error = null;
+    } catch (error) {
+      this._setError(error?.message || String(error));
+    }
+    this._refresh();
+  }
+
+  _setError(message) {
+    this._error = message;
+    if (this._errorTimer) {
+      clearTimeout(this._errorTimer);
+      this._errorTimer = null;
+    }
+    if (message) {
+      this._errorTimer = setTimeout(() => {
+        this._error = null;
+        this._errorTimer = null;
+        this._refresh();
+      }, 6000);
+    }
+    this._refresh();
+  }
+
+  _syncCountdownTimer() {
+    if (!this._hass) {
+      this._clearCountdownTimer();
+      return;
+    }
+    const hasCountdown = Object.values(this._hass.states || {}).some(
+      (state) =>
+        state?.entity_id?.startsWith("switch.") &&
+        state.attributes?.[MANAGED_ATTR] === true &&
+        state.attributes?.[LOCKED_ATTR] === false &&
+        Boolean(state.attributes?.[EXPIRES_ATTR]),
+    );
+    if (hasCountdown && !this._countdownTimer) {
+      this._countdownTimer = setInterval(() => this._updateCountdowns(), 1000);
+    } else if (!hasCountdown) {
+      this._clearCountdownTimer();
+    }
+  }
+
+  _clearCountdownTimer() {
+    if (this._countdownTimer) {
+      clearInterval(this._countdownTimer);
+      this._countdownTimer = null;
+    }
+  }
+
+  _updateCountdowns() {
+    if (!this.shadowRoot || !this._hass) return;
+    const t = getTranslations(getLanguage(this._hass));
+    const now = Date.now();
+    for (const element of this.shadowRoot.querySelectorAll(".ss-countdown")) {
+      const expires = Number(element.dataset.expires);
+      if (!Number.isFinite(expires)) continue;
+      const remaining = expires - now;
+      element.textContent =
+        remaining > 0
+          ? `${formatRemaining(remaining)} ${t.remaining}`
+          : t.relocking;
+    }
+  }
+}
+
+if (
+  typeof customElements !== "undefined" &&
+  !customElements.get(CARD_TAG)
+) {
+  customElements.define(CARD_TAG, SafeSwitchesCard);
+}
+
+if (typeof customElements !== "undefined") {
+  globalThis.customCards = globalThis.customCards || [];
+  if (!globalThis.customCards.some((card) => card.type === CARD_TYPE)) {
+    globalThis.customCards.push({
+      type: CARD_TYPE,
+      name: "Safe Switches",
+      description:
+        "Shows protected switches grouped by room and lets you release or lock them.",
+      preview: false,
+      documentationURL: "https://devnoc.de/nocci/ha-safe-switches",
+    });
+  }
+}

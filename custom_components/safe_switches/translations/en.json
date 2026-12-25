@@ -1,0 +1,74 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Safe Switches",
+        "description": "Select the switches that should be protected against accidental switching on dashboards. They can be released temporarily on the Safe Switches card.",
+        "data": {
+          "entities": "Protected switches",
+          "hide_sources": "Hide original switches in the interface"
+        }
+      }
+    },
+    "error": {
+      "cannot_protect_own_entity": "Safe Switches guards cannot be protected themselves.",
+      "invalid_domain": "Only switch entities can be protected.",
+      "no_entities": "Select at least one switch.",
+      "unknown_entity": "At least one selected entity no longer exists."
+    },
+    "abort": {
+      "single_instance_allowed": "Safe Switches is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Safe Switches",
+        "description": "Select the switches that should be protected against accidental switching on dashboards.",
+        "data": {
+          "entities": "Protected switches",
+          "hide_sources": "Hide original switches in the interface"
+        }
+      }
+    },
+    "error": {
+      "cannot_protect_own_entity": "Safe Switches guards cannot be protected themselves.",
+      "invalid_domain": "Only switch entities can be protected.",
+      "no_entities": "Select at least one switch.",
+      "unknown_entity": "At least one selected entity no longer exists."
+    }
+  },
+  "exceptions": {
+    "locked": {
+      "message": "The switch {entity} is locked. Release it on the Safe Switches card or with the action safe_switches.unlock."
+    },
+    "no_protected_switch": {
+      "message": "No protected switch matched the selected target."
+    },
+    "source_unavailable": {
+      "message": "The source switch {entity} is currently unavailable."
+    }
+  },
+  "issues": {
+    "source_missing": {
+      "title": "Protected switch is missing",
+      "description": "The protected switch {entity} no longer exists. Update the Safe Switches integration and remove or replace it."
+    }
+  },
+  "services": {
+    "lock": {
+      "name": "Lock",
+      "description": "Locks protected switches so they cannot be switched."
+    },
+    "unlock": {
+      "name": "Release",
+      "description": "Releases protected switches so they can be switched again.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "Seconds until the switch is locked again. Omit to keep it released until it is locked manually or Home Assistant restarts."
+        }
+      }
+    }
+  }
+}

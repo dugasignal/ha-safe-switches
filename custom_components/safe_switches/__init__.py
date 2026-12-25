@@ -1,0 +1,152 @@
+"""The Safe Switches integration."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_extract_entity_ids
+from homeassistant.helpers.typing import ConfigType
+
+from .const import (
+    ATTR_DURATION,
+    CONF_ENTITIES,
+    DATA_FRONTEND_REGISTERED,
+    DOMAIN,
+    MAX_UNLOCK_DURATION,
+    PLATFORMS,
+    SERVICE_LOCK,
+    SERVICE_UNLOCK,
+    URL_CARD,
+    VERSION,
+)
+from .registry import (
+    async_check_missing_sources,
+    async_cleanup_stale_wrappers,
+    async_delete_source_issue,
+    async_restore_source_visibility,
+    async_sync_source_visibility,
+)
+from .runtime_data import SafeSwitchesRuntime
+
+_LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+SERVICE_UNLOCK_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_DURATION): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=MAX_UNLOCK_DURATION)
+        )
+    },
+    extra=vol.ALLOW_EXTRA,
+)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up services and the bundled Lovelace card."""
+    hass.data.setdefault(DOMAIN, {})
+    _async_register_services(hass)
+    await _async_register_frontend(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up Safe Switches from a config entry."""
+    hass.data.setdefault(DOMAIN, {})
+    hass.data[DOMAIN][entry.entry_id] = SafeSwitchesRuntime()
+
+    async_cleanup_stale_wrappers(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_sync_source_visibility(hass, entry)
+    async_check_missing_sources(hass, entry)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Unload a config entry and restore sources hidden by this integration."""
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        for source_entity_id in entry.options.get(CONF_ENTITIES, []):
+            async_restore_source_visibility(hass, source_entity_id)
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Restore source visibility when the integration is removed."""
+    for source_entity_id in entry.options.get(CONF_ENTITIES, []):
+        async_restore_source_visibility(hass, source_entity_id)
+        async_delete_source_issue(hass, source_entity_id)
+
+
+async def _async_register_frontend(hass: HomeAssistant) -> None:
+    """Serve the bundled Lovelace card and register it as an extra module."""
+    if hass.data.get(DATA_FRONTEND_REGISTERED):
+        return
+    if "http" not in hass.config.components or "frontend" not in hass.config.components:
+        return
+
+    card_path = str(Path(__file__).parent / "frontend" / "safe-switches-card.js")
+    try:
+        from homeassistant.components.frontend import add_extra_js_url
+        from homeassistant.components.http import StaticPathConfig
+
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(URL_CARD, card_path, False)]
+        )
+        add_extra_js_url(hass, f"{URL_CARD}?v={VERSION}")
+    except Exception:
+        _LOGGER.exception("Could not register the Safe Switches Lovelace card")
+        return
+
+    hass.data[DATA_FRONTEND_REGISTERED] = True
+
+
+@callback
+def _async_register_services(hass: HomeAssistant) -> None:
+    """Register the lock and unlock services once."""
+    if hass.services.has_service(DOMAIN, SERVICE_LOCK):
+        return
+
+    async def _async_handle_lock(call: ServiceCall) -> None:
+        for entity in await _async_resolve_guards(hass, call):
+            entity.lock()
+
+    async def _async_handle_unlock(call: ServiceCall) -> None:
+        duration = call.data.get(ATTR_DURATION)
+        for entity in await _async_resolve_guards(hass, call):
+            entity.unlock(duration)
+
+    hass.services.async_register(DOMAIN, SERVICE_LOCK, _async_handle_lock)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UNLOCK,
+        _async_handle_unlock,
+        schema=SERVICE_UNLOCK_SCHEMA,
+    )
+
+
+async def _async_resolve_guards(hass: HomeAssistant, call: ServiceCall) -> list[Any]:
+    """Resolve service targets to guard entities, accepting wrapper or source ids."""
+    target_ids = await async_extract_entity_ids(call)
+    matched: dict[str, Any] = {}
+    for runtime in hass.data.get(DOMAIN, {}).values():
+        if not isinstance(runtime, SafeSwitchesRuntime):
+            continue
+        for entity in runtime.entities.values():
+            if entity.entity_id in target_ids or entity.source_entity_id in target_ids:
+                matched[entity.entity_id or entity.source_entity_id] = entity
+
+    if not matched:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="no_protected_switch",
+        )
+    return list(matched.values())

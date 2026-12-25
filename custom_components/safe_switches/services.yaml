@@ -1,0 +1,19 @@
+lock:
+  target:
+    entity:
+      domain: switch
+  fields: {}
+
+unlock:
+  target:
+    entity:
+      domain: switch
+  fields:
+    duration:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 86400
+          unit_of_measurement: seconds
+          mode: box

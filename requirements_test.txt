@@ -1,0 +1,7 @@
+# Python 3.14 test environment
+pytest-homeassistant-custom-component==0.13.375
+# Required by the frontend dependency of Home Assistant 2026.10.4 in tests
+home-assistant-frontend==20260930.5
+# Home Assistant 2026.10.4 pins habluetooth 7.1.2; newer releases break the test fixture
+habluetooth==7.1.2
+ruff==0.17.8

@@ -1,0 +1,74 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Safe Switches",
+        "description": "Wähle die Switches aus, die vor versehentlichem Schalten in Dashboards geschützt werden sollen. Auf der Safe-Switches-Karte können sie vorübergehend freigegeben werden.",
+        "data": {
+          "entities": "Geschützte Switches",
+          "hide_sources": "Original-Switches in der Oberfläche verstecken"
+        }
+      }
+    },
+    "error": {
+      "cannot_protect_own_entity": "Safe-Switches-Wrapper können nicht selbst geschützt werden.",
+      "invalid_domain": "Es können nur Switch-Entitäten geschützt werden.",
+      "no_entities": "Bitte mindestens einen Switch auswählen.",
+      "unknown_entity": "Mindestens eine ausgewählte Entität existiert nicht mehr."
+    },
+    "abort": {
+      "single_instance_allowed": "Safe Switches ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Safe Switches",
+        "description": "Wähle die Switches aus, die vor versehentlichem Schalten in Dashboards geschützt werden sollen.",
+        "data": {
+          "entities": "Geschützte Switches",
+          "hide_sources": "Original-Switches in der Oberfläche verstecken"
+        }
+      }
+    },
+    "error": {
+      "cannot_protect_own_entity": "Safe-Switches-Wrapper können nicht selbst geschützt werden.",
+      "invalid_domain": "Es können nur Switch-Entitäten geschützt werden.",
+      "no_entities": "Bitte mindestens einen Switch auswählen.",
+      "unknown_entity": "Mindestens eine ausgewählte Entität existiert nicht mehr."
+    }
+  },
+  "exceptions": {
+    "locked": {
+      "message": "Der Schalter {entity} ist gesperrt. Gib ihn auf der Safe-Switches-Karte oder mit der Aktion safe_switches.unlock frei."
+    },
+    "no_protected_switch": {
+      "message": "Für die ausgewählten Ziele wurde kein geschützter Switch gefunden."
+    },
+    "source_unavailable": {
+      "message": "Der Quell-Switch {entity} ist derzeit nicht verfügbar."
+    }
+  },
+  "issues": {
+    "source_missing": {
+      "title": "Geschützter Switch fehlt",
+      "description": "Der geschützte Switch {entity} existiert nicht mehr. Passe die Safe-Switches-Integration an und entferne oder ersetze ihn."
+    }
+  },
+  "services": {
+    "lock": {
+      "name": "Sperren",
+      "description": "Sperrt geschützte Switches, sodass sie nicht geschaltet werden können."
+    },
+    "unlock": {
+      "name": "Freigeben",
+      "description": "Gibt geschützte Switches frei, sodass sie wieder geschaltet werden können.",
+      "fields": {
+        "duration": {
+          "name": "Dauer",
+          "description": "Sekunden bis zur automatischen Sperre. Ohne Angabe bleibt der Switch bis zum manuellen Sperren oder bis zum Neustart von Home Assistant freigegeben."
+        }
+      }
+    }
+  }
+}
