@@ -1,148 +1,103 @@
-# <img src="docs/icon.svg" width="40" alt=""> Safe Switches
+# Safe Switches
 
 [Deutsch](README.de.md) · [Release notes](CHANGELOG.md)
 
-![German card preview with sample switches](docs/card.png)
+Safe Switches adds a protected copy of a Home Assistant switch. You can keep a
+fridge plug on your dashboard and require a separate step before turning it off.
+Turning it back on can stay unrestricted.
 
-A Home Assistant custom integration and bundled Lovelace card that protect
-`switch.*` entities from accidental toggling on dashboards and in voice
-assistants — while automations, scripts and scenes keep using the original
-switches unchanged.
+Use the protected switch on dashboards and expose it to voice assistants.
+Automations, scripts and scenes can keep using the original switch.
+Anyone who can control the original can still switch it directly.
 
-Safe Switches is an accidental-toggle guard, **not** a security or access-control
-system. It has no PIN, no admin restriction and no per-user permissions.
+![Kitchen dashboard with a locked fridge and a timed release for the coffee machine](docs/card-en.png)
 
-## What it does
+Requires Home Assistant 2026.12.0 or later with the standard frontend and HTTP
+integrations. Safe Switches supports `switch` entities only.
 
-- Creates one guarded wrapper `switch.*` entity for every protected source
-  switch (`switch.<source_object_id>_secured` by default since 1.0.1).
-- By default, locked wrappers reject `turn_on`, `turn_off` and `toggle` with a translated
-  error message.
-- Locked wrappers start locked after every Home Assistant restart.
-- Unlocking a wrapper allows switching it for a chosen duration, or until it is
-  locked manually or Home Assistant restarts.
-- The wrapper mirrors the source state, availability, icon and device class.
-- Optionally hides the original switches in the entity registry (only entities
-  hidden by Safe Switches itself, never ones hidden by the user).
-- Ships a dependency-free Lovelace card that lists protected switches grouped by
-  room, with **Freigeben** (release), duration menu and **Sperren** (lock).
-- UI and error messages are translated to German and English.
-
-Wrapper names use the Home Assistant system language. English names use
-`(protected)`. Existing entity IDs are retained.
-
-## Requirements
-
-- Home Assistant **2026.12.0** or newer (2026.12.3 tested reference release).
-- `frontend` and `http` integrations (part of the default Home Assistant setup).
-
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### Manual
+[Open Safe Switches in the Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dugasignal&repository=ha-safe-switches&category=integration)
 
-1. Copy `custom_components/safe_switches` into your Home Assistant
-   `configuration/custom_components/` directory. The repository lives at
-   `https://devnoc.de/nocci/ha-safe-switches`:
+Alternatively, go to **Settings → Marketplace → Add from link** and enter
+`https://github.com/dugasignal/ha-safe-switches`. In HACS, use the same URL
+as a custom repository of type **Integration**.
 
-   ```bash
-   git clone ssh://git@devnoc.de:2022/nocci/ha-safe-switches.git /tmp/ha-safe-switches
-   cp -r /tmp/ha-safe-switches/custom_components/safe_switches \
-     /config/custom_components/
-   ```
+For manual installation, copy the `custom_components/safe_switches` directory
+from the release into `/config/custom_components/`.
 
-2. Restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration** and search for
-   **Safe Switches**.
-4. Select the `switch.*` entities you want to protect. Decide whether the
-   originals should be hidden in the interface (enabled by default).
+Restart Home Assistant after installation.
+<!-- ha-marketplace:exclude-end -->
 
-### HACS / Marketplace
+## Set up a switch
 
-In Settings → Marketplace → Add from link, enter
-`https://github.com/dugasignal/ha-safe-switches`. In HACS, add the same URL
-as a custom repository of type **Integration**. Install Safe Switches,
-restart Home Assistant and continue with step 3 above.
+1. Go to **Settings → Devices & services → Add integration → Safe Switches**.
+2. Select the original switches. By default, Safe Switches hides them in entity
+   pickers. This does not change existing dashboard cards or voice exposure.
+3. Edit your dashboard and choose **Add card → By card → Safe Switches**.
+   If the card is missing, reload the browser tab. The integration registers
+   the card automatically.
 
-Forgejo is the source of truth. GitHub Actions checks for fast-forward updates
-to main and new version tags twice an hour. Changes to GitHub workflow files
-may require a direct push by a maintainer. Avoid editing the mirror directly.
+For `switch.fridge`, the suggested ID is `switch.fridge_secured`. The protected
+switch mirrors the original's state, availability, icon and device class.
+Locking it leaves the power state unchanged.
 
-## Configuration
+## Protect only the off command
 
-Everything is configured through the UI:
+Open **Configure → Edit a protection rule**, select the fridge and choose
+**Turn off**. Enable single use and set the duration to 60 seconds.
 
-- **Initial setup:** select protected switches and whether originals should be
-  hidden.
-- **Options:** open the Safe Switches integration → **Configure** to add or
-  remove protected switches or toggle hiding of originals.
-- Removing a switch from the integration removes its wrapper. Removing the
-  integration or disabling it restores originals that Safe Switches had hidden.
-  If a protected switch disappears, a repair issue tells you which one is
-  missing.
+Press **Release** on the card. You now have one minute to turn the fridge off.
+The first protected command uses up the release even if the device fails.
+Turning the fridge on remains possible while locked.
 
-### Per-switch rules
+By default, both directions are protected. A toggle follows the current state.
+Releases apply to all users and dashboards. Restarting Home Assistant or saving
+integration options locks all protected switches.
 
-Open Configure, enable Edit a protection rule, choose a source and save its
-direction, single-use setting and preferred duration. Repeat for other switches.
-Protecting only turn_off permits turning a device on while locked. Toggle follows
-the current source state. The first protected command consumes a single-use
-release before forwarding, even if the device fails. An unprotected command
-does not consume it. A positive duration overrides the card default only.
-Changing options reloads the integration and locks all wrappers.
+## Dashboard card
 
-On upgrade from 0.1.0, check previously hidden switches manually. Older versions
-did not record who hid them. Registered sources follow renames after the first
-1.0 setup. For a replacement with a different registry ID, remove the old
-selection and save before adding the replacement.
-
-## Lovelace card
-
-The integration serves and registers the card automatically as a frontend extra
-module. No manual Lovelace resource setup is required. Add the card through the
-dashboard YAML editor:
+The card groups switches by the area of the source entity or its device.
+Switches without an area appear last. Select a name to open the protected
+entity's details. The visual editor and YAML support the same options.
 
 ```yaml
 type: custom:safe-switches-card
-title: Sichere Schalter   # optional
-unlock_duration: 300      # optional, seconds; default 300
+title: Kitchen
+areas: [kitchen]
+unlock_duration: 300
+confirm: true
+compact: false
 ```
 
-### Options
-
-| Option | Type | Description |
+| Option | Default | Effect |
 | --- | --- | --- |
-| `areas` | list | Area IDs to include. |
-| `entities` | list | Source or wrapper IDs. Both filters apply together. Empty lists show all. |
-| `confirm` | boolean | Ask before switching from this card. |
-| `compact` | boolean | Reduce spacing. |
-| `title` | string | Optional card heading. Defaults to the localized title. |
-| `unlock_duration` | number \| null | Default release duration in seconds when pressing **Freigeben**. Defaults to `300` (5 minutes). Use `0` or `null` for a permanent release until locked manually or restart. |
+| `title` | Localized title | Sets the card heading. |
+| `areas` | All | Filters by area ID. |
+| `entities` | All | Filters by original or protected entity ID. Both filters apply together. |
+| `compact` | `false` | Reduces spacing. |
+| `confirm` | `false` | Asks before switching from this card. |
+| `unlock_duration` | `300` | Release time in seconds. Use `0` or `null` for no timer. |
 
-### Card behaviour
+A positive duration in a switch rule overrides the card default. A rule value
+of zero uses the card default. The menu offers single use, preset times and
+release without a timer. **Lock visible switches** affects only the filtered list.
 
-- Only protected wrappers are shown, grouped by the source switch's room
-  (`area_id` on the source entity or its device). Switches without a room appear
-  under **Ohne Raum** at the end.
-- **Locked:** the toggle is disabled for protected directions; **Freigeben** releases the wrapper for the
-  default duration; the dropdown offers 1, 5, 15 and 60 minutes plus
-  **Dauerhaft** (until locked or Home Assistant restarts).
-- **Released:** the toggle is active, the row shows the remaining time (if
-  timed) and **Sperren** relocks immediately.
-- Unavailable source switches are shown as unavailable; their toggle stays
-  disabled.
-- Clicking the switch name opens the normal more-info dialog for the wrapper.
-
-Choose **Single use** in the menu to allow one protected command for at most
-the default duration. **Lock visible switches** applies only to the filtered list.
-
-Releasing a wrapper applies globally to that wrapper on all dashboards until the
-timer expires, it is locked manually, or Home Assistant restarts.
-
-## Services (actions)
-
-The integration registers two actions:
+## Actions
 
 ### `safe_switches.unlock`
+
+This example allows one protected command for up to a minute.
+
+```yaml
+action: safe_switches.unlock
+target:
+  entity_id: switch.fridge_secured
+data:
+  once: true
+  duration: 60
+```
 
 | Field | Required | Description |
 | --- | --- | --- |
@@ -153,55 +108,28 @@ The integration registers two actions:
 
 Relocks the targeted wrappers immediately.
 
-Both actions accept wrapper entity IDs **or** the protected source switch entity
-IDs as `entity_id` target. Targets may be explicit entity IDs, devices, areas or
-labels only if they resolve to a wrapper/source entity ID; wrappers intentionally
-have no area, device or label so area/device/label automations keep hitting the
-originals. If a target matches no protected switch, the action raises a
-translated error.
+Both actions accept the original or protected entity ID. Device, area and
+label targets work when they include a protected source. The protected copy
+does not inherit these assignments, so existing area automations still reach
+the original. An action raises an error if no protected switch matches.
 
-Example: release a wrapper and switch the original in an automation:
+## Upgrades and removal
 
-```yaml
-actions:
-  - action: safe_switches.unlock
-    target:
-      entity_id: switch.kaffeemaschine_secured
-    data:
-      duration: 600
-  - action: switch.turn_on
-    target:
-      entity_id: switch.kaffeemaschine
-```
+Existing IDs stay unchanged on upgrade, including manual renames. Registered
+sources follow entity ID changes. If a repair reports a missing source and a
+replacement uses the same ID, remove the old selection and save before adding
+the replacement. For the last switch, set up the integration again.
 
-## Automations and voice assistants
+Removing a selection removes its protected copy. Safe Switches restores only
+originals it recorded hiding. Check previously hidden entities manually after
+upgrading from 0.1.0, which did not store that information.
 
-- Automations, scenes and scripts can keep using the original `switch.*`
-  entities; they are never blocked by Safe Switches.
-- To get the protection on a dashboard or in voice control, reference the
-  guarded wrapper (`switch.*_secured` for new installations) there instead of the original.
-- Hiding originals only removes them from Home Assistant's entity pickers; it
-  does not delete them or stop automations that already reference them.
-- Voice assistants and third-party clients must be exposed to the wrapper, not
-  the original switch, or they bypass the guard.
-
-## Limitations
-
-- Scope is limited to `switch.*` entities. Lights (`light.*`) are not supported.
-- The original switch remains callable through direct service calls or API
-  access; hiding it and updating dashboards/voice exposure is what prevents
-  accidental use.
-- Unlocking is global per wrapper, not per dashboard or per user.
-- All wrappers lock on Home Assistant restart.
-- Wrapper entities intentionally carry no area, device or label, so
-  area/device/label-targeted automations never accidentally hit a locked wrapper
-  instead of the original switch. The card resolves the room from the source
-  entity instead.
-- The bundled card needs the Home Assistant frontend integration.
-- After updating the integration, hard-refresh the browser if an older card
-  script was cached.
-
+<!-- ha-marketplace:exclude-start -->
 ## Development
+
+The [Forgejo repository](https://devnoc.de/nocci/ha-safe-switches) is the
+source of truth. GitHub checks for updates to main and version tags twice
+an hour. Workflow changes may require a direct push to the mirror.
 
 Tests use Python 3.14 with
 [`pytest-homeassistant-custom-component`](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component)
@@ -233,3 +161,4 @@ python3 scripts/package.py
 ## License
 
 MIT
+<!-- ha-marketplace:exclude-end -->

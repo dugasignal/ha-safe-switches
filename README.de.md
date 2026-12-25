@@ -1,27 +1,46 @@
-# Safe Switches 1.0.1
+# Safe Switches
 
-Safe Switches schützt vor versehentlichem Schalten in Home Assistant ab 2026.12.0.
-Automationen greifen weiterhin direkt auf die Originale zu. Die Sperre gilt für
-alle Benutzer gemeinsam und bietet keinen Zugriffsschutz.
+[English](README.md) · [Änderungen](CHANGELOG.md)
 
-![Karte mit Beispieldaten](docs/card.png)
+Safe Switches legt für ausgewählte Schalter in Home Assistant eine geschützte
+Kopie an. So kannst du die Steckdose des Kühlschranks auf dem Dashboard
+anzeigen und das Ausschalten erst nach einer Freigabe erlauben. Einschalten
+bleibt auf Wunsch jederzeit möglich.
+
+Verwende die geschützte Kopie auf dem Dashboard und für Sprachassistenten.
+Automationen, Skripte und Szenen können weiterhin das Original schalten.
+Wer Zugriff auf das Original hat, kann die Sperre umgehen.
+
+<img src="docs/card-de.png" width="390" alt="Küche mit gesperrtem Kühlschrank und zeitweise freigegebener Kaffeemaschine">
+
+Voraussetzung ist Home Assistant ab 2026.12.0 mit Frontend und HTTP.
+Die Integration unterstützt ausschließlich Entitäten der Domain `switch`.
 
 ## Installation
 
-Öffne **Einstellungen → Marketplace → Über einen GitHub-Link hinzufügen**.
-Gib `https://github.com/dugasignal/ha-safe-switches` ein, installiere die
-Integration und fahre nach dem Neustart mit Schritt 2 fort.
+[Safe Switches im Home Assistant Marketplace öffnen](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dugasignal&repository=ha-safe-switches&category=integration)
 
-### Manuelle Installation
+Alternativ unter **Einstellungen → Marketplace → Über einen GitHub-Link hinzufügen**
+`https://github.com/dugasignal/ha-safe-switches` eingeben. In HACS kannst du
+dieselbe Adresse als benutzerdefiniertes Repository vom Typ **Integration** eintragen.
 
-1. Sichere deine Konfiguration. Entpacke das Release und kopiere den Ordner
-   `custom_components/safe_switches` nach `/config/custom_components/`.
-2. Starte Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste →
-   Integration hinzufügen → Safe Switches**.
-3. Wähle die Originalschalter. Verwende auf Dashboards und in Sprachassistenten
-   anschließend die geschützten Schalter. Entferne dort direkte Zugriffe auf die Originale.
-4. Füge im Karteneditor **Safe Switches** hinzu. Die Integration lädt die Karte
-   automatisch. Aktualisiere nach einem Upgrade den Browsercache.
+Für die manuelle Installation kopierst du den Ordner
+`custom_components/safe_switches` aus dem Release nach `/config/custom_components/`.
+
+Starte Home Assistant nach der Installation neu.
+
+## Einrichtung
+
+1. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Safe Switches**.
+2. Wähle die Originalschalter. Safe Switches blendet sie standardmäßig in der
+   Entitätsauswahl aus. Bestehende Dashboard-Karten und Sprachfreigaben bleiben unverändert.
+3. Öffne im Dashboard **Bearbeiten → Karte hinzufügen → Nach Karte → Safe Switches**.
+   Falls die Karte fehlt, lade den Browser-Tab neu. Die Integration registriert
+   die Karte automatisch.
+
+Die geschützte Kopie übernimmt Zustand, Verfügbarkeit, Symbol und Geräteklasse
+des Originals. Sperren und Freigeben ändern den Schaltzustand nicht.
+Jede Freigabe gilt für alle Benutzer und Dashboards.
 
 ## Beispiel für einen Kühlschrank
 
@@ -32,7 +51,11 @@ Freigabe auch dann, wenn das Gerät den Befehl nicht ausführt. Ohne Befehl
 sperrt sich der Schalter nach einer Minute. Die Dauer ist ein Kartenstandard.
 Der Wert 0 in der Schutzregel übernimmt die Dauer der Karte.
 
-## Karte und Aktionen
+## Dashboard-Karte
+
+Die Karte gruppiert Schalter nach dem Raum der Originalentität oder ihres Geräts.
+Schalter ohne Raum stehen am Ende. Die folgenden Optionen kannst du im
+Karteneditor oder per YAML einstellen.
 
 ```yaml
 type: custom:safe-switches-card
@@ -49,6 +72,8 @@ für die gefilterte Liste. Die Bestätigung gilt nur für diese Karte.
 Die Kartendauer 0 oder null gibt bis zur manuellen Sperre oder zum Neustart frei.
 Eine Einmalregel bleibt dabei wirksam.
 
+## Aktionen
+
 ```yaml
 action: safe_switches.unlock
 target:
@@ -60,7 +85,7 @@ data:
 
 Die Aktion akzeptiert 1 bis 86400 Sekunden. Ohne Dauer gibt es kein Zeitlimit.
 `safe_switches.lock` sperrt sofort. Beide Aktionen akzeptieren auch die Original-ID.
-Bei Neustart und Änderung der Optionen werden alle Sperren zurückgesetzt und aktiviert.
+Bei Neustart und Änderung der Optionen sperrt die Integration alle geschützten Schalter.
 
 ## Upgrade und Gerätetausch
 
@@ -76,5 +101,3 @@ Registrierte Schalter können nach der Einrichtung umbenannt werden.
 Bei einem Ersatzgerät mit derselben Entity-ID entferne zuerst die alte Auswahl,
 speichere und füge das neue Gerät wieder hinzu. Beim letzten Schalter ist dazu
 eine Neueinrichtung der Integration nötig.
-
-[Englische Dokumentation](README.md) · [Änderungen](CHANGELOG.md)

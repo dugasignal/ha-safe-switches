@@ -14,7 +14,7 @@ if tag.startswith("refs/tags/") and tag != f"refs/tags/v{version}":
 archive = root / f"safe-switches-{version}.zip"
 with ZipFile(archive, "w", ZIP_DEFLATED) as output:
     for path in sorted(component.rglob("*")):
-        if path.suffix in {".js", ".json", ".py", ".yaml"} and path.is_file():
+        if path.suffix in {".js", ".json", ".png", ".py", ".yaml"} and path.is_file():
             output.write(path, path.relative_to(root))
     output.write(root / "LICENSE", "LICENSE")
 print(archive)
