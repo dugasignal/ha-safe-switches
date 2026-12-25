@@ -1,0 +1,22 @@
+name: Sync from Forgejo
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.repository == 'dugasignal/ha-safe-switches' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fast-forward main and copy version tags
+        run: |
+          git fetch --no-tags https://devnoc.de/nocci/ha-safe-switches.git refs/heads/main:refs/remotes/forgejo/main 'refs/tags/v*:refs/tags/v*'
+          git merge-base --is-ancestor HEAD refs/remotes/forgejo/main
+          git push --atomic origin refs/remotes/forgejo/main:refs/heads/main 'refs/tags/v*:refs/tags/v*'

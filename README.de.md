@@ -8,6 +8,12 @@ alle Benutzer gemeinsam und bietet keinen Zugriffsschutz.
 
 ## Installation
 
+Öffne **Einstellungen → Marketplace → Über einen GitHub-Link hinzufügen**.
+Gib `https://github.com/dugasignal/ha-safe-switches` ein, installiere die
+Integration und fahre nach dem Neustart mit Schritt 2 fort.
+
+### Manuelle Installation
+
 1. Sichere deine Konfiguration. Entpacke das Release und kopiere den Ordner
    `custom_components/safe_switches` nach `/config/custom_components/`.
 2. Starte Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste →

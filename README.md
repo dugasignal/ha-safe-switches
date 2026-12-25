@@ -55,11 +55,14 @@ Wrapper names use the Home Assistant system language. English names use `(protec
 
 ### HACS / Marketplace
 
-HACS and the Home Assistant Marketplace expect a GitHub repository. If this
-Forgejo repository is mirrored to GitHub, add the mirror as a custom repository
-of type **Integration** in HACS, install **Safe Switches**, restart Home
-Assistant and add the integration as described above. Otherwise use the manual
-installation.
+In Settings → Marketplace → Add from link, enter
+`https://github.com/dugasignal/ha-safe-switches`. In HACS, add the same URL
+as a custom repository of type **Integration**. Install Safe Switches,
+restart Home Assistant and continue with step 3 above.
+
+Forgejo is the source of truth. GitHub Actions checks for fast-forward updates
+to main and new version tags twice an hour. Changes to GitHub workflow files
+may require a direct push by a maintainer. Avoid editing the mirror directly.
 
 ## Configuration
 
