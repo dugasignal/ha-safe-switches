@@ -40,6 +40,7 @@ async def test_guard_mirrors_source_and_is_locked_by_default(
     guards = guard_entities()
     assert len(guards) == 1
     guard_id = guards[0]
+    assert guard_id == "switch.plug_secured"
     guard = hass.states.get(guard_id)
     assert guard is not None
     assert guard.state == "off"
@@ -64,6 +65,22 @@ async def test_guard_mirrors_source_and_is_locked_by_default(
     hass.states.async_set(plug, "unavailable", {"friendly_name": "Kühlschrank"})
     await hass.async_block_till_done()
     assert hass.states.get(guard_id).state == "unavailable"
+
+
+@pytest.mark.parametrize("old_id", ["plug_geschuetzt", "plug_protected", "my_fridge"])
+async def test_existing_wrapper_keeps_id(
+    hass, add_source_switch, make_entry, guard_entities, old_id
+):
+    """Simulate an upgrade with an existing registry entry."""
+    source = add_source_switch("switch.plug")
+    entry = make_entry([source])
+    registry = er.async_get(hass)
+    previous = registry.async_get_or_create(
+        "switch", DOMAIN, source, suggested_object_id=old_id, config_entry=entry
+    )
+    await _setup_entry(hass, entry)
+    assert guard_entities() == [f"switch.{old_id}"]
+    assert registry.async_get(previous.entity_id).id == previous.id
 
 
 async def test_locked_guard_rejects_switch_commands(

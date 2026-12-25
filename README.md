@@ -15,7 +15,7 @@ system. It has no PIN, no admin restriction and no per-user permissions.
 ## What it does
 
 - Creates one guarded wrapper `switch.*` entity for every protected source
-  switch (`switch.<name>_geschuetzt` by default).
+  switch (`switch.<source_object_id>_secured` by default since 1.0.1).
 - By default, locked wrappers reject `turn_on`, `turn_off` and `toggle` with a translated
   error message.
 - Locked wrappers start locked after every Home Assistant restart.
@@ -166,7 +166,7 @@ Example: release a wrapper and switch the original in an automation:
 actions:
   - action: safe_switches.unlock
     target:
-      entity_id: switch.kaffeemaschine_geschuetzt
+      entity_id: switch.kaffeemaschine_secured
     data:
       duration: 600
   - action: switch.turn_on
@@ -179,7 +179,7 @@ actions:
 - Automations, scenes and scripts can keep using the original `switch.*`
   entities; they are never blocked by Safe Switches.
 - To get the protection on a dashboard or in voice control, reference the
-  guarded wrapper (`switch.*_geschuetzt`) there instead of the original.
+  guarded wrapper (`switch.*_secured` for new installations) there instead of the original.
 - Hiding originals only removes them from Home Assistant's entity pickers; it
   does not delete them or stop automations that already reference them.
 - Voice assistants and third-party clients must be exposed to the wrapper, not

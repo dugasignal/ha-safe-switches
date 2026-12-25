@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.0.1
+
+New wrappers default to the source entity ID plus `_secured` in every language.
+Existing wrapper IDs, including manual renames, remain unchanged on upgrade.
+
 ## 1.0.0 · 2026-12-25
 
 - Choose which direction to guard, allow one protected command and set a preferred card duration per switch.

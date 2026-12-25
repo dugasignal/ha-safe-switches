@@ -100,6 +100,11 @@ class SafeSwitchEntity(SwitchEntity):
             else None
         )
 
+    @property
+    def suggested_object_id(self) -> str:
+        """Use a language-independent default for newly registered wrappers."""
+        return f"{self._source_entity_id.partition('.')[2]}_secured"
+
     def _source_display_name(self, hass: HomeAssistant) -> str:
         """Return the friendly name of the source switch."""
         state = hass.states.get(self._source_entity_id)

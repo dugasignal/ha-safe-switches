@@ -8,7 +8,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "safe_switches"
 NAME: Final = "Safe Switches"
-VERSION: Final = "1.0.0"
+VERSION: Final = "1.0.1"
 
 PLATFORMS: Final[list[Platform]] = [Platform.SWITCH]
 

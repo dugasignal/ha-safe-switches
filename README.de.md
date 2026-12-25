@@ -1,4 +1,4 @@
-# Safe Switches 1.0.0
+# Safe Switches 1.0.1
 
 Safe Switches schützt vor versehentlichem Schalten in Home Assistant ab 2026.12.0.
 Automationen greifen weiterhin direkt auf die Originale zu. Die Sperre gilt für
@@ -52,7 +52,7 @@ Eine Einmalregel bleibt dabei wirksam.
 ```yaml
 action: safe_switches.unlock
 target:
-  entity_id: switch.kuehlschrank_geschuetzt
+  entity_id: switch.kuehlschrank_secured
 data:
   once: true
   duration: 60
@@ -63,6 +63,12 @@ Die Aktion akzeptiert 1 bis 86400 Sekunden. Ohne Dauer gibt es kein Zeitlimit.
 Bei Neustart und Änderung der Optionen werden alle Sperren zurückgesetzt und aktiviert.
 
 ## Upgrade und Gerätetausch
+
+Ab 1.0.1 schlägt Safe Switches für neue Schalter unabhängig von der Sprache
+die Original-ID mit dem Zusatz `_secured` vor. Bestehende IDs bleiben erhalten.
+Du kannst sie in den Entitätseinstellungen umbenennen. Prüfe danach Verweise
+in Dashboards, Skripten und Automationen. Die Karte erkennt die Schalter
+auch mit ihrer bisherigen ID.
 
 Prüfe nach dem Wechsel von 0.1.0 die Sichtbarkeit zuvor versteckter Originale.
 Die alte Version hat die Herkunft der Ausblendung nicht gespeichert.
