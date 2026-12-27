@@ -13,6 +13,7 @@ permissions:
 jobs:
   hassfest:
     runs-on: ubuntu-latest
+    container: node:24-bookworm
     steps:
       - uses: https://github.com/actions/checkout@v7.0.1
       - uses: https://github.com/home-assistant/actions/hassfest@master
@@ -21,6 +22,7 @@ jobs:
     env:
       HACS_TOKEN: ${{ secrets.HACS_GITHUB_TOKEN }}
     runs-on: ubuntu-latest
+    container: node:24-bookworm
     steps:
       - uses: https://github.com/actions/checkout@v7.0.1
       - uses: https://github.com/hacs/action@main
@@ -33,6 +35,7 @@ jobs:
 
   changes:
     runs-on: ubuntu-latest
+    container: node:24-bookworm
     outputs:
       test: ${{ steps.scope.outputs.test }}
     steps:
@@ -57,6 +60,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
+    container: node:24-bookworm
     steps:
       - uses: https://github.com/actions/checkout@v7.0.1
       - uses: https://github.com/astral-sh/setup-uv@v10.4.2
@@ -70,6 +74,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
+    container: node:24-bookworm
     steps:
       - uses: https://github.com/actions/checkout@v7.0.1
       - uses: https://github.com/denoland/setup-deno@v2
@@ -77,13 +82,14 @@ jobs:
           deno-version: v2.x
       - run: deno test tests/frontend/card.test.js
       - uses: https://github.com/astral-sh/setup-uv@v10.4.2
-      - run: uvx playwright@1.66.1 install chromium --only-shell
+      - run: uvx playwright@1.66.1 install --with-deps chromium --only-shell
       - run: uv run --no-project --with playwright==1.66.1 python tests/frontend/dialog.py
 
   target:
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
+    container: node:24-bookworm
     steps:
       - uses: https://github.com/actions/checkout@v7.0.1
       - uses: https://github.com/astral-sh/setup-uv@v10.4.2
@@ -93,9 +99,11 @@ jobs:
     needs: [python, frontend, target, hassfest, hacs]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    container: node:24-bookworm
     steps:
       - uses: https://github.com/actions/checkout@v7.0.1
-      - run: python3 scripts/package.py
+      - uses: https://github.com/astral-sh/setup-uv@v10.4.2
+      - run: uv run --no-project --python 3.14.2 python scripts/package.py
       - uses: https://github.com/actions/upload-artifact@v7.0.2
         with:
           name: safe-switches

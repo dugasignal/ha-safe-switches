@@ -174,6 +174,8 @@ uv pip install --python .venv/bin/python -r requirements_test.txt
 .venv/bin/ruff check custom_components tests
 .venv/bin/ruff format --check custom_components tests
 deno test tests/frontend/card.test.js
+uvx playwright@1.66.1 install chromium --only-shell
+uv run --no-project --with playwright==1.66.1 python tests/frontend/dialog.py
 ```
 
 The test harness currently pins Home Assistant 2026.10.4 through
