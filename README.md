@@ -10,6 +10,10 @@ Use the protected switch on dashboards and expose it to voice assistants.
 Automations, scripts and scenes can keep using the original switch.
 Anyone who can control the original can still switch it directly.
 
+<!-- ha-marketplace:exclude-start -->
+[![Open Safe Switches in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dugasignal&repository=ha-safe-switches&category=integration)
+<!-- ha-marketplace:exclude-end -->
+
 ![Kitchen dashboard with a locked fridge and a timed release for the coffee machine](docs/card-en.png)
 
 Requires Home Assistant 2026.12.0 or later with the standard frontend and HTTP

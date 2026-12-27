@@ -11,6 +11,10 @@ Verwende die geschützte Kopie auf dem Dashboard und für Sprachassistenten.
 Automationen, Skripte und Szenen können weiterhin das Original schalten.
 Wer Zugriff auf das Original hat, kann die Sperre umgehen.
 
+<!-- ha-marketplace:exclude-start -->
+[![Safe Switches im Home Assistant Marketplace öffnen](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dugasignal&repository=ha-safe-switches&category=integration)
+<!-- ha-marketplace:exclude-end -->
+
 <img src="docs/card-de.png" width="390" alt="Küche mit gesperrtem Kühlschrank und zeitweise freigegebener Kaffeemaschine">
 
 Voraussetzung ist Home Assistant ab 2026.12.0 mit Frontend und HTTP.
