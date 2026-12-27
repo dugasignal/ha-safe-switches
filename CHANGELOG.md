@@ -1,6 +1,6 @@
 # Release notes
 
-## 1.1.0 (unreleased)
+## 1.1.0 · 2026-12-27
 
 - Select an optional Home Assistant entity label alongside manual selections.
 - Manage registered switches and edit individual rules from the card as an administrator.
