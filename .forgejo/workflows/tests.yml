@@ -16,15 +16,18 @@ jobs:
     container: node:24-bookworm
     steps:
       - uses: https://github.com/actions/checkout@v7.0.1
-      - uses: https://github.com/home-assistant/actions/hassfest@master
+      - uses: docker://ghcr.io/home-assistant/hassfest:latest
 
   hacs:
+    name: HACS (optional mirror check)
     env:
       HACS_TOKEN: ${{ secrets.HACS_GITHUB_TOKEN }}
     runs-on: ubuntu-latest
     container: node:24-bookworm
     steps:
       - uses: https://github.com/actions/checkout@v7.0.1
+      - if: env.HACS_TOKEN == ''
+        run: echo "HACS_GITHUB_TOKEN unset. HACS validation runs on GitHub."
       - uses: https://github.com/hacs/action@main
         if: env.HACS_TOKEN != ''
         with:
