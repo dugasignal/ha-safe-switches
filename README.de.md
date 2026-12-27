@@ -138,3 +138,21 @@ Registrierte Schalter können nach der Einrichtung umbenannt werden.
 Bei einem Ersatzgerät mit derselben Entity-ID entferne zuerst die alte Auswahl,
 speichere und füge das neue Gerät wieder hinzu. In den Optionen kannst du
 auch eine leere Auswahl speichern.
+
+## Fehler melden oder eine Verbesserung vorschlagen
+
+Schau zuerst in den Issues auf [GitHub](https://github.com/dugasignal/ha-safe-switches/issues)
+und [Forgejo](https://devnoc.de/nocci/ha-safe-switches/issues) nach.
+Wenn das Problem schon gemeldet wurde, ergänze dort deine Beobachtungen.
+Andernfalls öffne ein Issue auf [GitHub](https://github.com/dugasignal/ha-safe-switches/issues/new/choose)
+oder [Forgejo](https://devnoc.de/nocci/ha-safe-switches/issues/new/choose).
+Ein Eintrag genügt. Du kannst auf Deutsch oder Englisch schreiben.
+
+Wähle **Fehler melden** und gib die Versionen von Home Assistant Core und
+Safe Switches an. Beschreibe deine Schritte, das erwartete Ergebnis und was
+tatsächlich passiert ist. Wichtig ist auch, ob du das Original oder die
+geschützte Kopie geschaltet hast. Teile nur relevante Ausschnitte und entferne
+private Daten, Passwörter und Tokens.
+
+Für **Verbesserung vorschlagen** reicht ein konkretes Beispiel aus deinem
+Alltag. Wie sollte sich Safe Switches in dieser Situation verhalten?

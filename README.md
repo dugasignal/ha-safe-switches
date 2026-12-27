@@ -155,6 +155,23 @@ Removing a selection removes its protected copy. Safe Switches restores only
 originals it recorded hiding. Check previously hidden entities manually after
 upgrading from 0.1.0, which did not store that information.
 
+## Report a bug or suggest a change
+
+Check the [GitHub issues](https://github.com/dugasignal/ha-safe-switches/issues)
+and [Forgejo issues](https://devnoc.de/nocci/ha-safe-switches/issues) first.
+If someone has reported the same problem, add any new details there.
+Otherwise, open **one** issue on [GitHub](https://github.com/dugasignal/ha-safe-switches/issues/new/choose)
+or [Forgejo](https://devnoc.de/nocci/ha-safe-switches/issues/new/choose).
+English and German are both welcome.
+
+For a **bug report**, include both versions (Home Assistant Core and Safe
+Switches), what you did, what you expected and what happened. Mention whether
+you used the original switch or its protected copy. Share only relevant excerpts
+and remove private details, passwords and tokens.
+
+For a **feature request**, describe a concrete situation and how you would
+like Safe Switches to behave.
+
 <!-- ha-marketplace:exclude-start -->
 ## Development
 
