@@ -23,22 +23,25 @@ def async_restore_source_visibility(
 ) -> None:
     """Unhide a source switch if this integration is what hid it."""
     ent_reg = er.async_get(hass)
-    reg_entry = ent_reg.async_get(source_entity_id)
+    ref = entry.data.get("refs", {}).get(source_entity_id)
+    reg_entry = ent_reg.async_get(ref or source_entity_id)
     owned = set(entry.data.get("hidden", []))
-    if not reg_entry or reg_entry.id not in owned:
+    owned_id = ref or (reg_entry.id if reg_entry else None)
+    if owned_id not in owned:
         return
-    owned.remove(reg_entry.id)
+    owned.remove(owned_id)
     hass.config_entries.async_update_entry(
         entry, data={**entry.data, "hidden": sorted(owned)}
     )
-    if reg_entry.hidden_by == er.RegistryEntryHider.INTEGRATION:
-        ent_reg.async_update_entity(source_entity_id, hidden_by=None)
+    if reg_entry and reg_entry.hidden_by == er.RegistryEntryHider.INTEGRATION:
+        ent_reg.async_update_entity(reg_entry.entity_id, hidden_by=None)
 
 
 def async_sync_source_visibility(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Apply the configured visibility to all protected source switches."""
     ent_reg = er.async_get(hass)
     owned = set(entry.data.get("hidden", []))
+    owned.intersection_update(entry.data.get("refs", {}).values())
     hide_sources = bool(entry.options.get(CONF_HIDE_SOURCES, True))
     for source_entity_id in protected_sources(entry):
         reg_entry = ent_reg.async_get(source_entity_id)

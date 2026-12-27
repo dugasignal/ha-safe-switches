@@ -26,7 +26,6 @@ jobs:
           category: integration
 
   changes:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     outputs:
       test: ${{ steps.scope.outputs.test }}
@@ -35,12 +34,13 @@ jobs:
         with:
           fetch-depth: 0
       - id: scope
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           # Compare the complete push or the PR merge result against its base.
           # Unknown bases, version tags and manual runs get the full suite.
-          if [[ "$GITHUB_REF" != refs/tags/* && -n "$BASE" ]] &&
+          if [[ "$GITHUB_EVENT_NAME" != schedule && "$GITHUB_REF" != refs/tags/* && -n "$BASE" ]] &&
              git diff --quiet "$BASE" HEAD -- . ':(exclude)README.md' ':(exclude)README.de.md'; then
             echo "test=false" >> "$GITHUB_OUTPUT"
           else
@@ -70,6 +70,9 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno test tests/frontend/card.test.js
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uvx playwright@1.66.1 install chromium --only-shell
+      - run: uv run --no-project --with playwright==1.66.1 python tests/frontend/dialog.py
 
   target:
     needs: changes

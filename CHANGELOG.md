@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.1.1 · 2026-12-27
+
+- Remove the last protected switch in the integration options without reinstalling.
+- Clear obsolete visibility records when a source is deleted.
+- Clarify the direction selector in the dashboard editor.
+- Run the full test suite nightly and cover the editor and its WebSocket command.
+
 ## 1.1.0 · 2026-12-27
 
 - Select an optional Home Assistant entity label alongside manual selections.

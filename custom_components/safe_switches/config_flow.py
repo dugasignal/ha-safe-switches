@@ -91,12 +91,12 @@ def _validate_entities(hass: HomeAssistant, entities: list[str]) -> dict[str, st
     return {}
 
 
-def _validate_selection(hass, entities, values):
-    if label := values.get("label"):
-        if not lr.async_get(hass).async_get_label(label):
-            return {"label": "unknown_label"}
-        if not entities:
-            return {}
+def _validate_selection(hass, entities, values, *, allow_empty=False):
+    label = values.get("label")
+    if label and not lr.async_get(hass).async_get_label(label):
+        return {"label": "unknown_label"}
+    if not entities and (label or allow_empty):
+        return {}
     return _validate_entities(hass, entities)
 
 
@@ -194,7 +194,9 @@ class SafeSwitchesOptionsFlow(OptionsFlowWithReload):
 
         if user_input is not None:
             entities = _normalise_entities(user_input.get(CONF_ENTITIES))
-            errors = _validate_selection(self.hass, entities, user_input)
+            errors = _validate_selection(
+                self.hass, entities, user_input, allow_empty=True
+            )
             if not errors:
                 self.pending = {
                     CONF_ENTITIES: entities,

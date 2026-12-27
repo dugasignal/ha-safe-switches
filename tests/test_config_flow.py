@@ -163,5 +163,8 @@ async def test_options_flow_rejects_own_guard(
         result["flow_id"],
         {CONF_ENTITIES: [], CONF_HIDE_SOURCES: True},
     )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_ENTITIES: "no_entities"}
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options[CONF_ENTITIES] == []
+    assert ent_reg.async_get(guard) is None
+    assert ent_reg.async_get(plug).hidden_by is None

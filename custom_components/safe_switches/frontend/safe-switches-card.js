@@ -52,6 +52,9 @@ const TRANSLATIONS = {
     duration: "Release (seconds)",
     titleLabel: "Title",
     ask: "Confirm switching",
+    direction: "Direction",
+    protectOn: "Turn on",
+    protectOff: "Turn off",
     turn_on: "On protected",
     turn_off: "Off protected",
     locked: "Locked",
@@ -114,6 +117,9 @@ const TRANSLATIONS = {
     duration: "Freigabe (Sekunden)",
     titleLabel: "Titel",
     ask: "Schalten bestätigen",
+    direction: "Richtung",
+    protectOn: "Einschalten",
+    protectOff: "Ausschalten",
     turn_on: "Einschalten geschützt",
     turn_off: "Ausschalten geschützt",
     locked: "Gesperrt",
@@ -328,10 +334,10 @@ export function managementDialog(hass, data, source, t) {
     }</div>
       <details ${source === id ? "open" : ""}><summary>${t.rules}</summary>
         ${
-      select("direction", t.rules, {
+      select("direction", t.direction, {
         both: t.both,
-        turn_on: t.turn_on,
-        turn_off: t.turn_off,
+        turn_on: t.protectOn,
+        turn_off: t.protectOff,
       }, rule.direction)
     }
         ${checkbox("once", t.once, rule.once)}

@@ -439,9 +439,11 @@ async def test_replacement_is_not_adopted(
     entry = make_entry([source])
     await _setup_entry(hass, entry)
     registry = er.async_get(hass)
+    assert registry.async_get(source).id in entry.data["hidden"]
     registry.async_remove(source)
     hass.states.async_remove(source)
     await hass.async_block_till_done()
+    assert entry.data["hidden"] == []
     replacement = registry.async_get_or_create(
         "switch", "demo", "replacement", suggested_object_id="fridge"
     )

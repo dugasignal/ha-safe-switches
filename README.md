@@ -149,7 +149,7 @@ the original. An action raises an error if no protected switch matches.
 Existing IDs stay unchanged on upgrade, including manual renames. Registered
 sources follow entity ID changes. If a repair reports a missing source and a
 replacement uses the same ID, remove the old selection and save before adding
-the replacement. For the last switch, set up the integration again.
+the replacement. You can save an empty selection in the integration options.
 
 Removing a selection removes its protected copy. Safe Switches restores only
 originals it recorded hiding. Check previously hidden entities manually after

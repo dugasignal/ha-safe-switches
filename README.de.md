@@ -136,5 +136,5 @@ Prüfe nach dem Wechsel von 0.1.0 die Sichtbarkeit zuvor versteckter Originale.
 Die alte Version hat die Herkunft der Ausblendung nicht gespeichert.
 Registrierte Schalter können nach der Einrichtung umbenannt werden.
 Bei einem Ersatzgerät mit derselben Entity-ID entferne zuerst die alte Auswahl,
-speichere und füge das neue Gerät wieder hinzu. Beim letzten Schalter ist dazu
-eine Neueinrichtung der Integration nötig.
+speichere und füge das neue Gerät wieder hinzu. In den Optionen kannst du
+auch eine leere Auswahl speichern.
