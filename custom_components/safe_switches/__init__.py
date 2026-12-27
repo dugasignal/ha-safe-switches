@@ -12,12 +12,12 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.service import async_extract_entity_ids
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     ATTR_DURATION,
-    CONF_ENTITIES,
     DATA_FRONTEND_REGISTERED,
     DOMAIN,
     MAX_UNLOCK_DURATION,
@@ -33,6 +33,8 @@ from .registry import (
     async_delete_source_issue,
     async_restore_source_visibility,
     async_sync_source_visibility,
+    label_sources,
+    protected_sources,
     resolve_sources,
 )
 from .runtime_data import SafeSwitchesRuntime
@@ -55,6 +57,9 @@ SERVICE_UNLOCK_SCHEMA = vol.Schema(
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up services and the bundled Lovelace card."""
     hass.data.setdefault(DOMAIN, {})
+    from .management import register_management
+
+    register_management(hass)
     _async_register_services(hass)
     await _async_register_frontend(hass)
     return True
@@ -63,7 +68,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Safe Switches from a config entry."""
     hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = SafeSwitchesRuntime()
+    runtime = SafeSwitchesRuntime()
+    hass.data[DOMAIN][entry.entry_id] = runtime
 
     resolve_sources(hass, entry)
     async_cleanup_stale_wrappers(hass, entry)
@@ -74,12 +80,44 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     @callback
     def registry_changed(event):
         data = event.data
-        sources = entry.options[CONF_ENTITIES]
-        if data.get("old_entity_id") in sources or (
-            data["entity_id"] in sources and data["action"] in ("create", "remove")
+        if runtime.reload_pending:
+            return
+        label = entry.options.get("label")
+        if event.event_type == lr.EVENT_LABEL_REGISTRY_UPDATED:
+            if data["label_id"] != label or data["action"] != "remove":
+                return
+            runtime.reload_pending = True
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+            return
+        elif not data["entity_id"].startswith("switch.") or (
+            data["action"] == "update"
+            and not data.get("old_entity_id")
+            and not (
+                label
+                and {"labels", "disabled_by", "entity_category"}.intersection(
+                    data["changes"]
+                )
+            )
         ):
+            return
+        sources = protected_sources(entry)
+        if (
+            data.get("old_entity_id") in sources
+            or (
+                data.get("entity_id") in sources
+                and data["action"] in ("create", "remove")
+            )
+            or (
+                label
+                and label_sources(hass, entry.options) != entry.data.get("labeled", [])
+            )
+        ):
+            runtime.reload_pending = True
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
+    entry.async_on_unload(
+        hass.bus.async_listen(lr.EVENT_LABEL_REGISTRY_UPDATED, registry_changed)
+    )
     entry.async_on_unload(
         hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, registry_changed)
     )
@@ -90,7 +128,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry and restore sources hidden by this integration."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        for source_entity_id in entry.options.get(CONF_ENTITIES, []):
+        for source_entity_id in protected_sources(entry):
             async_restore_source_visibility(hass, entry, source_entity_id)
         hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     return unload_ok
@@ -98,7 +136,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Restore source visibility when the integration is removed."""
-    for source_entity_id in entry.options.get(CONF_ENTITIES, []):
+    for source_entity_id in protected_sources(entry):
         async_restore_source_visibility(hass, entry, source_entity_id)
         async_delete_source_issue(hass, source_entity_id)
 

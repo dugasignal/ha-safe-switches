@@ -14,3 +14,4 @@ class SafeSwitchesRuntime:
     """Entities created for one config entry, keyed by source entity id."""
 
     entities: dict[str, SafeSwitchEntity] = field(default_factory=dict)
+    reload_pending: bool = False

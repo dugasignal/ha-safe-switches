@@ -15,15 +15,22 @@ from homeassistant.config_entries import (
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
+    LabelSelector,
     NumberSelector,
     SelectSelector,
 )
 
 from .const import CONF_ENTITIES, CONF_HIDE_SOURCES, DOMAIN, NAME
-from .registry import async_delete_source_issue, async_restore_source_visibility
+from .registry import (
+    async_delete_source_issue,
+    async_restore_source_visibility,
+    label_sources,
+    protected_sources,
+)
 
 
 def _entity_selector_config(
@@ -84,6 +91,15 @@ def _validate_entities(hass: HomeAssistant, entities: list[str]) -> dict[str, st
     return {}
 
 
+def _validate_selection(hass, entities, values):
+    if label := values.get("label"):
+        if not lr.async_get(hass).async_get_label(label):
+            return {"label": "unknown_label"}
+        if not entities:
+            return {}
+    return _validate_entities(hass, entities)
+
+
 def _existing_entities(hass: HomeAssistant, entities: list[str]) -> list[str]:
     """Keep only selected entities that still exist."""
     ent_reg = er.async_get(hass)
@@ -110,12 +126,17 @@ class SafeSwitchesConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             entities = _normalise_entities(user_input.get(CONF_ENTITIES))
-            errors = _validate_entities(self.hass, entities)
+            errors = _validate_selection(self.hass, entities, user_input)
             if not errors:
                 return self.async_create_entry(
                     title=NAME,
                     data={},
                     options={
+                        **(
+                            {"label": user_input["label"]}
+                            if user_input.get("label")
+                            else {}
+                        ),
                         CONF_ENTITIES: entities,
                         CONF_HIDE_SOURCES: bool(
                             user_input.get(CONF_HIDE_SOURCES, True)
@@ -128,7 +149,10 @@ class SafeSwitchesConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(
+                    vol.Optional(
+                        "label", description={"suggested_value": defaults.get("label")}
+                    ): LabelSelector(),
+                    vol.Optional(
                         CONF_ENTITIES,
                         default=defaults.get(CONF_ENTITIES, []),
                     ): EntitySelector(_entity_selector_config(self.hass)),
@@ -151,31 +175,49 @@ class SafeSwitchesConfigFlow(ConfigFlow, domain=DOMAIN):
 class SafeSwitchesOptionsFlow(OptionsFlowWithReload):
     """Manage which switches are protected."""
 
+    def _selection(self):
+        entry = self.config_entry
+        return (
+            entry.options,
+            entry.data.get("refs"),
+            label_sources(self.hass, entry.options),
+        )
+
     async def async_step_init(
         self, user_input: Mapping[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Let the user change the protected switches and visibility option."""
         current = self.config_entry.options
         errors: dict[str, str] = {}
+        if user_input is None:
+            self.initial_selection = self._selection()
 
         if user_input is not None:
             entities = _normalise_entities(user_input.get(CONF_ENTITIES))
-            errors = _validate_entities(self.hass, entities)
+            errors = _validate_selection(self.hass, entities, user_input)
             if not errors:
                 self.pending = {
                     CONF_ENTITIES: entities,
                     CONF_HIDE_SOURCES: bool(user_input.get(CONF_HIDE_SOURCES, True)),
                 }
+                if user_input.get("label"):
+                    self.pending["label"] = user_input["label"]
+                self.targets = list(
+                    dict.fromkeys(entities + label_sources(self.hass, self.pending))
+                )
                 rules = {
-                    k: v for k, v in current.get("rules", {}).items() if k in entities
+                    k: dict(v)
+                    for k, v in current.get("rules", {}).items()
+                    if k in self.targets
                 }
                 if rules:
                     self.pending["rules"] = rules
-                if user_input.get("edit_rule"):
+                if user_input.get("edit_rule") and self.targets:
                     return await self.async_step_rule()
                 return self.finish()
 
         defaults = user_input or {
+            "label": current.get("label"),
             CONF_ENTITIES: _existing_entities(
                 self.hass, list(current.get(CONF_ENTITIES, []))
             ),
@@ -186,7 +228,10 @@ class SafeSwitchesOptionsFlow(OptionsFlowWithReload):
             data_schema=vol.Schema(
                 {
                     vol.Optional("edit_rule", default=False): BooleanSelector(),
-                    vol.Required(
+                    vol.Optional(
+                        "label", description={"suggested_value": defaults.get("label")}
+                    ): LabelSelector(),
+                    vol.Optional(
                         CONF_ENTITIES,
                         default=defaults.get(CONF_ENTITIES, []),
                     ): EntitySelector(
@@ -210,17 +255,15 @@ class SafeSwitchesOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="rule",
             data_schema=vol.Schema(
-                {
-                    vol.Required("source"): SelectSelector(
-                        {"options": self.pending[CONF_ENTITIES]}
-                    )
-                }
+                {vol.Required("source"): SelectSelector({"options": self.targets})}
             ),
         )
 
     async def async_step_settings(self, user_input=None):
         if user_input is not None:
-            self.pending.setdefault("rules", {})[self.selected] = dict(user_input)
+            self.pending.setdefault("rules", {}).setdefault(self.selected, {}).update(
+                user_input
+            )
             return self.finish()
         rule = self.pending.get("rules", {}).get(self.selected, {})
         return self.async_show_form(
@@ -249,9 +292,14 @@ class SafeSwitchesOptionsFlow(OptionsFlowWithReload):
         )
 
     def finish(self):
-        for source in set(self.config_entry.options[CONF_ENTITIES]) - set(
-            self.pending[CONF_ENTITIES]
+        # A dashboard editor or registry change may have updated the selection
+        # while the user was stepping through the options forms.
+        if self._selection() != self.initial_selection or set(self.targets) != (
+            set(self.pending[CONF_ENTITIES])
+            | set(label_sources(self.hass, self.pending))
         ):
+            return self.async_abort(reason="selection_changed")
+        for source in set(protected_sources(self.config_entry)) - set(self.targets):
             async_restore_source_visibility(self.hass, self.config_entry, source)
             async_delete_source_issue(self.hass, source)
         return self.async_create_entry(data=self.pending)

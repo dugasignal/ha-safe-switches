@@ -5,30 +5,36 @@
         "title": "Safe Switches",
         "description": "Wähle die Switches aus, die vor versehentlichem Schalten in Dashboards geschützt werden sollen. Auf der Safe-Switches-Karte können sie vorübergehend freigegeben werden.",
         "data": {
-          "entities": "Geschützte Switches",
-          "hide_sources": "Original-Switches in der Oberfläche verstecken"
+          "entities": "Manuell geschützte Schalter",
+          "hide_sources": "Original-Switches in der Oberfläche verstecken",
+          "label": "Zusätzliches Label für Originalschalter (optional)"
         }
       }
     },
     "error": {
       "cannot_protect_own_entity": "Safe-Switches-Wrapper können nicht selbst geschützt werden.",
       "invalid_domain": "Es können nur Switch-Entitäten geschützt werden.",
-      "no_entities": "Bitte mindestens einen Switch auswählen.",
-      "unknown_entity": "Mindestens eine ausgewählte Entität existiert nicht mehr."
+      "no_entities": "Wähle mindestens einen Schalter oder ein Label.",
+      "unknown_entity": "Mindestens eine ausgewählte Entität existiert nicht mehr.",
+      "unknown_label": "Das Label existiert nicht mehr."
     },
     "abort": {
       "single_instance_allowed": "Safe Switches ist bereits eingerichtet."
     }
   },
   "options": {
+    "abort": {
+      "selection_changed": "Die Auswahl hat sich inzwischen geändert. Öffne die Einstellungen erneut."
+    },
     "step": {
       "init": {
         "title": "Safe Switches",
         "description": "Wähle die Switches aus, die vor versehentlichem Schalten in Dashboards geschützt werden sollen.",
         "data": {
-          "entities": "Geschützte Switches",
+          "entities": "Manuell geschützte Schalter",
           "hide_sources": "Original-Switches in der Oberfläche verstecken",
-          "edit_rule": "Schutzregel bearbeiten"
+          "edit_rule": "Schutzregel bearbeiten",
+          "label": "Zusätzliches Label für Originalschalter (optional)"
         }
       },
       "rule": {
@@ -49,8 +55,9 @@
     "error": {
       "cannot_protect_own_entity": "Safe-Switches-Wrapper können nicht selbst geschützt werden.",
       "invalid_domain": "Es können nur Switch-Entitäten geschützt werden.",
-      "no_entities": "Bitte mindestens einen Switch auswählen.",
-      "unknown_entity": "Mindestens eine ausgewählte Entität existiert nicht mehr."
+      "no_entities": "Wähle mindestens einen Schalter oder ein Label.",
+      "unknown_entity": "Mindestens eine ausgewählte Entität existiert nicht mehr.",
+      "unknown_label": "Das Label existiert nicht mehr."
     }
   },
   "exceptions": {

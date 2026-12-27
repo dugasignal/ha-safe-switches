@@ -43,6 +43,33 @@ For `switch.fridge`, the suggested ID is `switch.fridge_secured`. The protected
 switch mirrors the original's state, availability, icon and device class.
 Locking it leaves the power state unchanged.
 
+## Manage switches on the dashboard
+
+Administrators can open the gear menu to search registered switches by name,
+entity ID or area. This list covers the whole integration regardless of card
+filters. Select **Manual** and save to protect a switch. Use the sliders beside
+a switch to edit its direction, single-use setting, duration and visibility.
+The global visibility setting applies unless overridden. Originals hidden by
+a user or another integration stay hidden.
+
+### Select switches by label
+
+Create a label such as “Safe Switches” in Home Assistant and select it under
+**Devices & services → Safe Switches → Configure**. The manual list can be
+empty when a label is selected. Assign the label to original switch entities
+in Home Assistant or in the card's management dialog.
+
+Existing assignments count too. Device and area labels do not apply. Automatic
+selection skips disabled, diagnostic and configuration entities and the
+protected copies themselves.
+
+A switch stays protected while either checkbox is selected. Clearing **Label**
+removes the assignment in Home Assistant and leaves other labels intact.
+Clear both boxes and confirm to remove the protected copy and its rule.
+
+Changes to membership or rules reload Safe Switches and end all active releases.
+No Home Assistant restart is needed.
+
 ## Protect only the off command
 
 Open **Configure → Edit a protection rule**, select the fridge and choose

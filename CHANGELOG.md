@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.1.0 (unreleased)
+
+- Select an optional Home Assistant entity label alongside manual selections.
+- Manage registered switches and edit individual rules from the card as an administrator.
+- Override source visibility per switch. Changing protection settings ends all active releases.
+
 ## 1.0.1
 
 New wrappers default to the source entity ID plus `_secured` in every language.

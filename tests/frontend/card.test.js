@@ -339,3 +339,28 @@ Deno.test("filtered locking, directional protection and single use", async () =>
   assert.equal(normalizeConfig({ unlock_duration: 86401 }).unlockDuration, 300);
   card.disconnectedCallback();
 });
+
+Deno.test("management controls follow admin status even on empty cards", async () => {
+  const hass = makeHass();
+  const card = createCard(hass);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /data-action="manage"/);
+  hass.user = { is_admin: true };
+  card.hass = hass;
+  assert.match(
+    card.shadowRoot.innerHTML,
+    /data-action="manage" data-entity="switch.kitchen"/,
+  );
+  hass.states = {};
+  card.hass = hass;
+  assert.match(card.shadowRoot.innerHTML, /Schalter verwalten/);
+  hass.user = { is_admin: false };
+  card.hass = hass;
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /data-action="manage"/);
+  let called = false;
+  hass.callWS = () => {
+    called = true;
+  };
+  await clickAction(card, "manage", "switch.kitchen");
+  assert.equal(called, false);
+  card.disconnectedCallback();
+});

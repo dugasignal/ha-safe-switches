@@ -17,6 +17,27 @@ const NO_AREA_KEY = "__no_area__";
 
 const TRANSLATIONS = {
   en: {
+    manage: "Manage switches",
+    search: "Search by name, ID or area",
+    manual: "Manual",
+    label: "Label",
+    both: "Both directions",
+    visibility: "Original switch",
+    inherit: "Use global setting",
+    hide: "Hide",
+    show: "Show",
+    save: "Save",
+    cancel: "Cancel",
+    rules: "Protection rule",
+    hint:
+      "Select manually or assign the configured label. Clear both to remove protection. Saving locks all switches.",
+    noLabel:
+      "Choose an entity label in the integration options to enable label assignment.",
+    seconds: "Seconds (0 uses card default)",
+    stale: "Settings changed. Close and reopen the editor.",
+    remove: "Remove protection for these switches?",
+    none: "No matching switches",
+
     title: "Safe Switches",
     noArea: "No room",
     emptyTitle: "No protected switches",
@@ -58,6 +79,27 @@ const TRANSLATIONS = {
     errorPrefix: "Action failed",
   },
   de: {
+    manage: "Schalter verwalten",
+    search: "Name, ID oder Raum suchen",
+    manual: "Manuell",
+    label: "Label",
+    both: "Beide Richtungen",
+    visibility: "Originalschalter",
+    inherit: "Globale Einstellung",
+    hide: "Ausblenden",
+    show: "Einblenden",
+    save: "Speichern",
+    cancel: "Abbrechen",
+    rules: "Schutzregel",
+    hint:
+      "Manuell auswählen oder das konfigurierte Label vergeben. Zum Entfernen beide Haken löschen. Speichern sperrt alle Schalter.",
+    noLabel:
+      "Wähle in den Integrationsoptionen ein Entitätslabel, um es hier zu vergeben.",
+    seconds: "Sekunden (0 übernimmt Kartenwert)",
+    stale: "Einstellungen geändert. Bitte den Dialog erneut öffnen.",
+    remove: "Schutz für diese Schalter entfernen?",
+    none: "Keine passenden Schalter",
+
     title: "Sichere Schalter",
     noArea: "Ohne Raum",
     emptyTitle: "Keine geschützten Switches",
@@ -246,6 +288,183 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+export function managementDialog(hass, data, source, t) {
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-label", t.manage);
+  const items = Object.entries(data.items).map(([id, rule]) => {
+    const area = resolveAreaId(hass, null, id);
+    return {
+      id,
+      rule,
+      name: hass.states[id]?.attributes?.friendly_name || id,
+      room: hass.areas?.[area]?.name || t.noArea,
+    };
+  }).sort((a, b) =>
+    a.room.localeCompare(b.room) || a.name.localeCompare(b.name)
+  );
+  const esc = escapeHtml;
+  const checkbox = (name, text, checked) =>
+    `<label><input type="checkbox" name="${name}" ${
+      checked ? "checked" : ""
+    }> ${esc(text)}</label>`;
+  const select = (name, text, choices, value) =>
+    `<label>${text}<select name="${name}">${
+      Object.entries(choices).map(([k, v]) =>
+        `<option value="${k}" ${String(value) === k ? "selected" : ""}>${
+          esc(v)
+        }</option>`
+      ).join("")
+    }</select></label>`;
+  const groups = new Map();
+  for (const { id, name, room, rule } of items) {
+    if (!groups.has(room)) groups.set(room, []);
+    groups.get(room).push(`<article data-source="${esc(id)}">
+      <strong>${esc(name)}</strong><small>${esc(id)}</small>
+      <div>${checkbox("manual", t.manual, rule.manual)}
+      ${
+      data.label
+        ? checkbox("labeled", t.label + " · " + data.name, rule.labeled)
+        : ""
+    }</div>
+      <details ${source === id ? "open" : ""}><summary>${t.rules}</summary>
+        ${
+      select("direction", t.rules, {
+        both: t.both,
+        turn_on: t.turn_on,
+        turn_off: t.turn_off,
+      }, rule.direction)
+    }
+        ${checkbox("once", t.once, rule.once)}
+        <label>${t.seconds}<input name="seconds" type="number" min="0" max="86400" required value="${
+      Number(rule.seconds)
+    }"></label>
+        ${
+      select("hide", t.visibility, {
+        null: t.inherit,
+        true: t.hide,
+        false: t.show,
+      }, rule.hide)
+    }
+      </details></article>`);
+  }
+  dialog.innerHTML = `<style>
+    dialog {color:var(--primary-text-color,inherit); background:var(--card-background-color,white);
+      width:min(32rem,94vw);border:0;border-radius:16px;padding:0}
+    dialog::backdrop {background:#0007}
+    dialog form {display:flex;flex-direction:column;max-height:85dvh;padding:18px;gap:12px}
+    dialog h2,dialog p {margin:0}
+    dialog p,dialog small {color:var(--secondary-text-color);font-size:0.9em}
+    dialog main {overflow:auto;overscroll-behavior:contain}
+    dialog article {border-top:1px solid var(--divider-color,#aaa);padding:10px 0;overflow-wrap:anywhere}
+    dialog small {display:block}
+    dialog article div,dialog footer {display:flex;gap:12px;flex-wrap:wrap}
+    dialog footer {justify-content:flex-end}
+    dialog label {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;flex-wrap:wrap}
+    dialog select, dialog input:not([type=checkbox]) {background:var(--secondary-background-color,#eee);border:0;padding:9px;color:inherit;border-radius:6px;font:inherit;max-width:100%}
+    dialog input[type=number]{width:6em}
+    dialog summary {cursor:pointer;color:var(--primary-color);padding:6px 0}
+    dialog [role=alert]{color:var(--error-color,red)}
+    dialog [hidden]{display:none}
+  </style><form>
+    <h2>${t.manage}</h2><p>${t.hint} ${data.label ? "" : t.noLabel}</p>
+    <input type="search" aria-label="${t.search}" placeholder="${t.search}" autofocus>
+    <main>${
+    [...groups].map(([room, rows]) =>
+      `<section><h3>${esc(room)}</h3>${rows.join("")}</section>`
+    ).join("")
+  }
+    <p class="empty" hidden>${t.none}</p></main>
+    <p role="alert" hidden></p>
+    <footer><button type="button" class="ss-btn">${t.cancel}</button>
+    <button class="ss-btn ss-btn-primary" type="submit" disabled>${t.save}</button></footer>
+  </form>`;
+  const form = dialog.querySelector("form");
+  const search = form.querySelector("[type=search]");
+  const save = form.querySelector("[type=submit]");
+  const error = form.querySelector("[role=alert]");
+  const rows = [...form.querySelectorAll("article")];
+  const pending = new Map();
+  form.querySelector("[type=button]").onclick = () => dialog.close();
+  search.onkeydown = (event) => {
+    if (event.key === "Enter") event.preventDefault();
+  };
+  search.value = source || "";
+  search.oninput = () => {
+    const query = search.value.toLowerCase().trim();
+    rows.forEach((row, i) => {
+      const { id, name, room } = items[i];
+      row.hidden = !(id + " " + name + " " + room).toLowerCase().includes(
+        query,
+      );
+    });
+    for (const section of form.querySelectorAll("section")) {
+      section.hidden = !section.querySelector("article:not([hidden])");
+    }
+    form.querySelector(".empty").hidden = rows.some((row) => !row.hidden);
+  };
+  search.oninput();
+  rows.forEach((row) => {
+    const id = row.dataset.source;
+    const before = data.items[id];
+    const get = (name) => row.querySelector('[name="' + name + '"]');
+    get("seconds").oninvalid = () => {
+      search.value = "";
+      search.oninput();
+      row.querySelector("details").open = true;
+    };
+    row.oninput = () => {
+      const manual = get("manual").checked, labeled = !!get("labeled")?.checked;
+      const active = manual || labeled;
+      row.querySelector("details").hidden = !active;
+      get("seconds").disabled = !active;
+      const values = {
+        manual,
+        labeled,
+        direction: get("direction").value,
+        seconds: active ? Number(get("seconds").value) : 0,
+        once: get("once").checked,
+        hide: JSON.parse(get("hide").value),
+      };
+      if (
+        (active || before.manual || before.labeled) &&
+        Object.keys(values).some((key) => values[key] !== before[key])
+      ) {
+        pending.set(id, { source: id, before, ...values });
+      } else pending.delete(id);
+      save.disabled = !pending.size;
+    };
+    row.oninput();
+  });
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const changes = [...pending.values()];
+    const removed = changes.filter((x) => !x.manual && !x.labeled);
+    if (
+      removed.length &&
+      !globalThis.confirm(
+        t.remove + "\\n" + removed.map((x) => x.source).join("\\n"),
+      )
+    ) return;
+    save.disabled = true;
+    form.inert = true;
+    try {
+      await hass.callWS({
+        type: "safe_switches/manage",
+        label: data.label,
+        changes,
+      });
+      dialog.close();
+    } catch (e) {
+      form.inert = false;
+      save.disabled = false;
+      error.hidden = false;
+      error.textContent = e.code === "stale" ? t.stale : e.message || String(e);
+    }
+  };
+  return dialog;
+}
+
 function lockIcon(locked) {
   if (locked) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5m0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3"/></svg>';
@@ -254,7 +473,7 @@ function lockIcon(locked) {
 }
 
 const STYLES = `
-  :host { display: block; }
+  :host { display: block; container-type: inline-size; }
   ha-card {
     overflow: hidden;
     color: var(--primary-text-color, #212121);
@@ -456,7 +675,7 @@ const STYLES = `
   }
   .ss-empty-title { font-size: 0.95rem; font-weight: 500; margin-bottom: 4px; }
   .ss-empty-hint { font-size: 0.84rem; }
-  @media (max-width: 420px) {
+  @container (max-width: 470px) {
     .ss-row { grid-template-columns: minmax(0, 1fr); }
     .ss-controls { justify-content: flex-start; }
   }
@@ -512,6 +731,7 @@ export class SafeSwitchesCard extends BaseElement {
   }
 
   disconnectedCallback() {
+    this._dialog?.close();
     this._clearCountdownTimer();
     if (this._errorTimer) {
       clearTimeout(this._errorTimer);
@@ -532,6 +752,10 @@ export class SafeSwitchesCard extends BaseElement {
   }
 
   _refresh() {
+    if (this._dialog?.open) {
+      if (!this._hass?.user?.is_admin) this._dialog.close();
+      return;
+    }
     if (!this._hass || !this.shadowRoot) return;
     const language = getLanguage(this._hass);
     const t = getTranslations(language);
@@ -539,6 +763,7 @@ export class SafeSwitchesCard extends BaseElement {
     const key = JSON.stringify({
       language,
       config: this._config,
+      admin: this._hass.user?.is_admin,
       menu: this._menuEntityId,
       error: this._error,
       groups,
@@ -594,7 +819,7 @@ export class SafeSwitchesCard extends BaseElement {
       totalItems
         ? `<button class="ss-btn" data-action="lock-all">${t.all}</button>`
         : ""
-    }</div>
+    }${this._manageButton(t)}</div>
         ${errorBanner}
         ${content}
       </ha-card>`;
@@ -709,9 +934,44 @@ export class SafeSwitchesCard extends BaseElement {
       toggleDisabled ? "disabled" : ""
     }></button>
         ${controls}
+        ${this._manageButton(t, item.sourceEntityId)}
       </div>
       ${menu}
     </div>`;
+  }
+
+  _manageButton(t, source = "") {
+    if (!this._hass.user?.is_admin) return "";
+    return `<button class="ss-btn ss-btn-icon" data-action="manage" data-entity="${
+      escapeHtml(source)
+    }" aria-label="${source ? t.rules : t.manage}" title="${
+      source ? t.rules : t.manage
+    }"><ha-icon icon="mdi:${
+      source ? "tune" : "cog-outline"
+    }"></ha-icon></button>`;
+  }
+
+  async _manage(source) {
+    if (!this._hass.user?.is_admin || this._opening || this._dialog) return;
+    const t = getTranslations(getLanguage(this._hass));
+    this._opening = true;
+    try {
+      const data = await this._hass.callWS({ type: "safe_switches/manage" });
+      if (!this.isConnected || !this._hass.user?.is_admin) return;
+      const dialog = managementDialog(this._hass, data, source, t);
+      this._dialog = dialog;
+      this.shadowRoot.append(dialog);
+      dialog.onclose = () => {
+        dialog.remove();
+        this._dialog = null;
+        this._refresh();
+      };
+      dialog.showModal();
+    } catch (error) {
+      this._setError(error.message || String(error));
+    } finally {
+      this._opening = false;
+    }
   }
 
   async _handleClick(event) {
@@ -727,6 +987,7 @@ export class SafeSwitchesCard extends BaseElement {
     const action = actionElement.dataset.action;
     const entityId = actionElement.dataset.entity;
 
+    if (action === "manage") return this._manage(entityId);
     if (action === "more-info" && entityId) {
       this.dispatchEvent(
         new CustomEvent("hass-more-info", {

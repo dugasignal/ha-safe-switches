@@ -33,9 +33,9 @@ from .const import (
     ATTR_MANAGED,
     ATTR_SOURCE_ENTITY_ID,
     ATTR_UNLOCK_EXPIRES_AT,
-    CONF_ENTITIES,
     DOMAIN,
 )
+from .registry import protected_sources
 from .runtime_data import SafeSwitchesRuntime
 
 _RESERVED_ATTRIBUTES = frozenset(
@@ -61,7 +61,7 @@ async def async_setup_entry(
     """Set up one guard switch per protected source switch."""
     runtime: SafeSwitchesRuntime = hass.data[DOMAIN][entry.entry_id]
     entities: list[SafeSwitchEntity] = []
-    for source_entity_id in entry.options.get(CONF_ENTITIES, []):
+    for source_entity_id in protected_sources(entry):
         entity = SafeSwitchEntity(hass, source_entity_id, entry)
         runtime.entities[source_entity_id] = entity
         entities.append(entity)

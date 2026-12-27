@@ -5,30 +5,36 @@
         "title": "Safe Switches",
         "description": "Select the switches that should be protected against accidental switching on dashboards. They can be released temporarily on the Safe Switches card.",
         "data": {
-          "entities": "Protected switches",
-          "hide_sources": "Hide original switches in the interface"
+          "entities": "Manually protected switches",
+          "hide_sources": "Hide original switches in the interface",
+          "label": "Also protect switches with this entity label (optional)"
         }
       }
     },
     "error": {
       "cannot_protect_own_entity": "Safe Switches guards cannot be protected themselves.",
       "invalid_domain": "Only switch entities can be protected.",
-      "no_entities": "Select at least one switch.",
-      "unknown_entity": "At least one selected entity no longer exists."
+      "no_entities": "Select at least one switch or a label.",
+      "unknown_entity": "At least one selected entity no longer exists.",
+      "unknown_label": "This label no longer exists."
     },
     "abort": {
       "single_instance_allowed": "Safe Switches is already set up."
     }
   },
   "options": {
+    "abort": {
+      "selection_changed": "The selection has changed. Reopen the settings and try again."
+    },
     "step": {
       "init": {
         "title": "Safe Switches",
         "description": "Select the switches that should be protected against accidental switching on dashboards.",
         "data": {
-          "entities": "Protected switches",
+          "entities": "Manually protected switches",
           "hide_sources": "Hide original switches in the interface",
-          "edit_rule": "Edit a protection rule"
+          "edit_rule": "Edit a protection rule",
+          "label": "Also protect switches with this entity label (optional)"
         }
       },
       "rule": {
@@ -49,8 +55,9 @@
     "error": {
       "cannot_protect_own_entity": "Safe Switches guards cannot be protected themselves.",
       "invalid_domain": "Only switch entities can be protected.",
-      "no_entities": "Select at least one switch.",
-      "unknown_entity": "At least one selected entity no longer exists."
+      "no_entities": "Select at least one switch or a label.",
+      "unknown_entity": "At least one selected entity no longer exists.",
+      "unknown_label": "This label no longer exists."
     }
   },
   "exceptions": {

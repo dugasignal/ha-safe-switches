@@ -42,6 +42,39 @@ Die geschützte Kopie übernimmt Zustand, Verfügbarkeit, Symbol und Geräteklas
 des Originals. Sperren und Freigeben ändern den Schaltzustand nicht.
 Jede Freigabe gilt für alle Benutzer und Dashboards.
 
+## Schalter über die Karte verwalten
+
+Als Administrator öffnest du über das Zahnrad in der Kopfzeile die Liste
+der registrierten Schalter. Die Liste gilt für die gesamte Integration, auch
+wenn die Karte nur einen Raum zeigt. Suche nach Name, Entitäts-ID oder Raum.
+Setze den Haken bei **Manuell** und speichere. Über das Reglersymbol neben
+einem Schalter gelangst du direkt zu seiner Schutzregel.
+
+Unter **Schutzregel** kannst du die Richtung, die Einmalfreigabe, die Dauer
+und die Sichtbarkeit des Originals ändern. **Globale Einstellung** übernimmt
+die Sichtbarkeit aus den Integrationsoptionen. Ein vom Benutzer oder von einer
+anderen Integration ausgeblendetes Original bleibt verborgen.
+
+### Schalter per Label auswählen
+
+1. Lege in Home Assistant bei Bedarf ein Label wie „Safe Switches“ an.
+2. Wähle es unter **Geräte & Dienste → Safe Switches → Konfigurieren** aus.
+   Die manuelle Liste darf bei ausgewähltem Label leer bleiben.
+3. Vergib das Label direkt an der Originalentität oder über die Checkbox
+   im Verwaltungsdialog. Labels an Geräten oder Räumen zählen nicht.
+
+Auch Schalter, die das Label bereits tragen, werden erfasst. Deaktivierte
+Entitäten, Konfigurations- und Diagnoseschalter sowie die geschützten Kopien
+sind von der automatischen Auswahl ausgeschlossen.
+
+Ein Schalter bleibt geschützt, solange mindestens ein Haken gesetzt ist.
+Wenn du den Label-Haken entfernst, löschst du diese Zuordnung auch in Home
+Assistant. Andere Labels bleiben erhalten. Zum Entfernen der geschützten Kopie
+und ihrer Regel lösche beide Haken und bestätige die Änderung.
+
+Änderungen an der Auswahl oder den Regeln laden Safe Switches neu. Alle
+Freigaben enden dabei. Home Assistant selbst muss nicht neu gestartet werden.
+
 ## Beispiel für einen Kühlschrank
 
 Öffne **Konfigurieren → Schutzregel bearbeiten** und wähle den Kühlschrank.
