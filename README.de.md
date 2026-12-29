@@ -90,7 +90,9 @@ Der Wert 0 in der Schutzregel übernimmt die Dauer der Karte.
 
 ## Dashboard-Karte
 
-Die Karte gruppiert Schalter nach dem Raum der Originalentität oder ihres Geräts.
+Die Karte wartet auf das Entitätsregister von Home Assistant und zeigt nur
+Schalter an, die Safe Switches registriert hat. Sie gruppiert die Schalter
+nach dem Raum der Originalentität oder ihres Geräts.
 Schalter ohne Raum stehen am Ende. Die folgenden Optionen kannst du im
 Karteneditor oder per YAML einstellen.
 
@@ -140,6 +142,9 @@ speichere und füge das neue Gerät wieder hinzu. In den Optionen kannst du
 auch eine leere Auswahl speichern.
 
 ## Fehler melden oder eine Verbesserung vorschlagen
+
+Melde mögliche Sicherheitslücken vertraulich an [reports@devnoc.de](mailto:reports@devnoc.de).
+Weitere Hinweise findest du in der [Sicherheitsrichtlinie](https://github.com/dugasignal/ha-safe-switches/security/policy).
 
 Schau zuerst in den Issues auf [GitHub](https://github.com/dugasignal/ha-safe-switches/issues)
 und [Forgejo](https://devnoc.de/nocci/ha-safe-switches/issues) nach.

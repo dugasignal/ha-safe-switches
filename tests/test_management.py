@@ -1,6 +1,6 @@
 """Label lifecycle and dashboard configuration."""
 
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 from homeassistant.exceptions import Unauthorized
@@ -193,3 +193,50 @@ async def test_manual_to_label_preserves_rule(
     await hass.async_block_till_done()
     assert not guard_entities()
     assert registry.async_get("switch.lamp2").hidden_by is None
+
+
+@pytest.mark.parametrize("failure", ["registry", "options", "schedule"])
+async def test_manage_recovers_after_failure(
+    hass, add_source_switch, make_entry, failure
+):
+    source = add_source_switch("switch.lamp")
+    label = lr.async_get(hass).async_create("Safe").label_id
+    entry = make_entry([source])
+    manager = hass.config_entries
+    manager.async_update_entry(entry, options={**entry.options, "label": label})
+    assert await manager.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    connection = Mock()
+    connection.user.is_admin = True
+    manage(hass, connection, {"id": 1})
+    before = connection.send_result.call_args.args[1]["items"][source]
+    change = {k: v for k, v in before.items() if k != "ref"}
+    change.update(source=source, before=before, labeled=True)
+    target, method = {
+        "registry": (er.async_get(hass), "async_update_entity"),
+        "options": (manager, "async_update_entry"),
+        "schedule": (manager, "async_schedule_reload"),
+    }[failure]
+    runtime = hass.data["safe_switches"][entry.entry_id]
+    original = getattr(target, method)
+
+    def fail_once(*args, **kwargs):
+        # HA may start reloading immediately and needs the registry again.
+        setattr(target, method, original)
+        raise RuntimeError("write failed")
+
+    with (
+        patch.object(target, method, fail_once),
+        pytest.raises(RuntimeError, match="write failed"),
+    ):
+        manage(hass, connection, {"id": 2, "label": label, "changes": [change]})
+    connection.send_result.assert_called_once()
+    await hass.async_block_till_done()
+    if failure != "schedule":
+        assert hass.data["safe_switches"][entry.entry_id] is not runtime
+    manage(hass, connection, {"id": 3})
+    connection.send_error.assert_not_called()
+    assert connection.send_result.call_args.args[0] == 3
+    assert connection.send_result.call_args.args[1]["items"][source]["labeled"] == (
+        failure != "registry"
+    )

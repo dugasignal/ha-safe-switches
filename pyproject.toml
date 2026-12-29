@@ -1,6 +1,6 @@
 [project]
 name = "ha-safe-switches"
-version = "1.1.1"
+version = "1.1.2"
 description = "Home Assistant integration and Lovelace card that guard switches against accidental dashboard toggles."
 requires-python = ">=3.14"
 dependencies = []

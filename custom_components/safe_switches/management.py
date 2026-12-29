@@ -116,19 +116,27 @@ def manage(hass, connection, msg):
 
     registry = er.async_get(hass)
     runtime.reload_pending = True
-    for change in changes:
-        source = change["source"]
-        if source not in rules:
-            async_restore_source_visibility(hass, entry, source)
-            async_delete_source_issue(hass, source)
-        if label and change["labeled"] != change["before"]["labeled"]:
-            labels = registry.async_get(source).labels
-            registry.async_update_entity(
-                source,
-                labels=labels | {label} if change["labeled"] else labels - {label},
-            )
-    hass.config_entries.async_update_entry(
-        entry, options={**entry.options, CONF_ENTITIES: list(manual), "rules": rules}
-    )
-    hass.config_entries.async_schedule_reload(entry.entry_id)
+    try:
+        for change in changes:
+            source = change["source"]
+            if source not in rules:
+                async_restore_source_visibility(hass, entry, source)
+                async_delete_source_issue(hass, source)
+            if label and change["labeled"] != change["before"]["labeled"]:
+                labels = registry.async_get(source).labels
+                registry.async_update_entity(
+                    source,
+                    labels=labels | {label} if change["labeled"] else labels - {label},
+                )
+        hass.config_entries.async_update_entry(
+            entry,
+            options={**entry.options, CONF_ENTITIES: list(manual), "rules": rules},
+        )
+    finally:
+        # A partial registry write also needs reconciliation with saved options.
+        try:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+        except Exception:
+            runtime.reload_pending = False
+            raise
     connection.send_result(msg["id"], {"saved": len(changes)})

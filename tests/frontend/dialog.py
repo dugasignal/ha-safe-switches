@@ -49,4 +49,24 @@ with sync_playwright() as playwright:
     assert change["labeled"] and not change["manual"]
     assert change["direction"] == "turn_off"
     assert change["once"] and change["seconds"] == 30
+    page.evaluate("""() => {
+      const card = document.querySelector("safe-switches-card");
+      const id = "switch.test";
+      const attributes = {safe_switches_managed:true, locked:true,
+                          default_seconds:'5" data-extra="bad'};
+      card.hass = {...card.hass, states:{[id]:{entity_id:id,state:"on",attributes}},
+                   entities:{[id]:{platform:"mqtt"}}};
+    }""")
+    unlock = page.locator('[data-action="unlock"]')
+    expect(unlock).to_have_count(0)
+    page.evaluate("""() => {
+      const card = document.querySelector("safe-switches-card");
+      card.hass = {...card.hass, entities:{"switch.test":{platform:"safe_switches"}}};
+    }""")
+    expect(unlock).to_have_attribute("data-duration", "300")
+    page.locator('[data-action="unlock-menu"]').click()
+    expect(page.locator('[data-action="once"]')).to_have_attribute(
+        "data-duration", "300"
+    )
+    expect(page.locator("[data-extra]")).to_have_count(0)
     browser.close()

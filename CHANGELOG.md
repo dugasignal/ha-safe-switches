@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.1.2 · 2026-12-29
+
+- Open documentation and issue reports on GitHub from Home Assistant and the card.
+- Restrict the card to switches registered by Safe Switches and validate release
+  durations before rendering them. The card waits for the entity registry at startup.
+- Reload saved settings after a failed dashboard edit. If a change was only
+  partly saved, reopen the editor and check the label and protection rule.
+- Pin CI actions and container images. Run HACS validation only on GitHub.
+
 ## 1.1.1 · 2026-12-27
 
 - Remove the last protected switch in the integration options without reinstalling.

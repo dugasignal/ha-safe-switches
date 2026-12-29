@@ -89,7 +89,9 @@ integration options locks all protected switches.
 
 ## Dashboard card
 
-The card groups switches by the area of the source entity or its device.
+The card waits for Home Assistant's entity registry and displays only switches
+registered by Safe Switches. It groups switches by the area of the source
+entity or its device.
 Switches without an area appear last. Select a name to open the protected
 entity's details. The visual editor and YAML support the same options.
 
@@ -156,6 +158,9 @@ originals it recorded hiding. Check previously hidden entities manually after
 upgrading from 0.1.0, which did not store that information.
 
 ## Report a bug or suggest a change
+
+For suspected vulnerabilities, email [reports@devnoc.de](mailto:reports@devnoc.de)
+privately. See the [security policy](https://github.com/dugasignal/ha-safe-switches/security/policy).
 
 Check the [GitHub issues](https://github.com/dugasignal/ha-safe-switches/issues)
 and [Forgejo issues](https://devnoc.de/nocci/ha-safe-switches/issues) first.

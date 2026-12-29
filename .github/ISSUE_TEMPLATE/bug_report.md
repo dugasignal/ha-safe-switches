@@ -3,6 +3,9 @@ name: Bug report / Fehler melden
 about: Something in Safe Switches did not work as expected.
 ---
 
+<!-- Security issue? Email reports@devnoc.de privately.
+Sicherheitslücke? Bitte vertraulich an reports@devnoc.de melden. -->
+
 <!-- English or German is fine. Deutsch ist willkommen.
 Use a short, specific title, e.g. "Card still lists a switch after removing its label".
 Please remove private details, tokens and passwords before posting.

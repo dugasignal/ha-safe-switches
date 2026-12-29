@@ -86,6 +86,10 @@ function makeHass() {
       },
     },
     entities: {
+      "switch.plug_kitchen": { platform: "safe_switches" },
+      "switch.plug_office": { platform: "safe_switches" },
+      "switch.plug_bath": { platform: "safe_switches" },
+      "switch.plug_loose": { platform: "safe_switches" },
       "switch.kitchen": { area_id: "kitchen" },
       "switch.office": { device_id: "office_device" },
       "switch.bath": { area_id: "bath" },
@@ -139,6 +143,7 @@ Deno.test("groups managed switches by source area and appends no-room last", () 
 
 Deno.test("unmanaged switches are ignored and missing sources fall back to guard name", () => {
   const hass = makeHass();
+  hass.entities["switch.plug_missing"] = { platform: "safe_switches" };
   hass.states["switch.plug_missing"] = managedSwitch({
     id: "switch.plug_missing",
     sourceId: "switch.gone",
@@ -362,5 +367,86 @@ Deno.test("management controls follow admin status even on empty cards", async (
   };
   await clickAction(card, "manage", "switch.kitchen");
   assert.equal(called, false);
+  card.disconnectedCallback();
+});
+
+Deno.test("registry ownership is required even if state attributes match", async () => {
+  const hass = makeHass();
+  const id = "switch.plug_kitchen";
+  const entities = hass.entities;
+  delete hass.entities;
+  const card = createCard(hass);
+  assert.deepEqual(card.visible, []);
+  assert.ok(!card._countdownTimer);
+  hass.entities = entities;
+  card.hass = hass;
+  assert.ok(card.visible.includes(id));
+  hass.entities[id].platform = "mqtt";
+  hass.callService = () => assert.fail("stale control accepted");
+  await clickAction(card, "unlock", id, 60);
+  const calls = [];
+  hass.callService = (...args) => calls.push(args);
+  await clickAction(card, "lock-all");
+  assert.deepEqual(calls[0][2].entity_id, card.visible.filter((v) => v !== id));
+  card.hass = hass;
+  assert.ok(!card.visible.includes(id));
+  delete hass.entities["switch.plug_office"];
+  card.hass = hass;
+  assert.ok(!card._countdownTimer);
+  card.disconnectedCallback();
+});
+
+Deno.test("unknown directions protect both actions and stale clicks are ignored", async () => {
+  const hass = makeHass();
+  const id = "switch.plug_kitchen";
+  hass.states[id].attributes.protection = "constructor";
+  hass.callService = () => assert.fail("state data unavailable");
+  const card = createCard(hass, { entities: [id] });
+  assert.match(
+    card.shadowRoot.innerHTML,
+    /data-action="toggle" data-entity="switch\.plug_kitchen" disabled/,
+  );
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /native code/);
+  delete hass.states;
+  await clickAction(card, "toggle", id);
+  await clickAction(card, "lock-all");
+  card.hass = null;
+  await clickAction(card, "unlock", id, 60);
+  card.disconnectedCallback();
+});
+
+Deno.test("only bounded integer durations reach both release controls", async () => {
+  const hass = makeHass();
+  const id = "switch.plug_kitchen";
+  const card = createCard(hass, { entities: [id], unlock_duration: 90 });
+  await clickAction(card, "unlock-menu", id);
+  for (
+    const value of [
+      0,
+      -1,
+      0.1,
+      86401,
+      NaN,
+      Infinity,
+      true,
+      "60",
+      [60],
+      {},
+      '60" data-extra="bad',
+      1,
+      86400,
+    ]
+  ) {
+    hass.states[id].attributes.default_seconds = value;
+    card.hass = hass;
+    const html = card.shadowRoot.innerHTML;
+    const expected = value === 1 || value === 86400 ? value : 90;
+    for (const action of ["once", "unlock"]) {
+      assert.ok(html.includes(
+        `data-action="${action}" data-entity="${id}" data-duration="${expected}"`,
+      ));
+    }
+    assert.doesNotMatch(html, /data-extra/);
+  }
   card.disconnectedCallback();
 });

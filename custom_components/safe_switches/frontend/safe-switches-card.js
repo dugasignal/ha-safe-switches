@@ -220,15 +220,25 @@ function resolveAreaId(hass, wrapperEntityId, sourceEntityId) {
   return null;
 }
 
+function isManaged(hass, state) {
+  // Wait for the registry. State attributes alone cannot establish ownership.
+  return state?.entity_id?.startsWith("switch.") &&
+    hass.entities?.[state.entity_id]?.platform === "safe_switches" &&
+    state.attributes?.[MANAGED_ATTR] === true;
+}
+
+function durationSeconds(value) {
+  return Number.isInteger(value) && value > 0 && value <= 86400 ? value : 0;
+}
+
 export function buildGroups(hass, t, config = {}) {
   const states = (hass && hass.states) || {};
   const language = getLanguage(hass);
   const groups = new Map();
 
   for (const state of Object.values(states)) {
-    if (!state?.entity_id?.startsWith("switch.")) continue;
-    const attrs = state.attributes || {};
-    if (attrs[MANAGED_ATTR] !== true) continue;
+    if (!isManaged(hass, state)) continue;
+    const attrs = state.attributes;
 
     const sourceEntityId = attrs[SOURCE_ATTR] || null;
     const sourceState = sourceEntityId ? states[sourceEntityId] : null;
@@ -263,11 +273,13 @@ export function buildGroups(hass, t, config = {}) {
       state: state.state,
       available: !unavailable,
       isOn: state.state === "on",
-      direction: attrs.protection || "both",
+      direction: ["turn_on", "turn_off"].includes(attrs.protection)
+        ? attrs.protection
+        : "both",
       once: attrs.single_use,
       defaultOnce: attrs.default_once,
-      seconds: attrs.default_seconds,
-      total: attrs.release_seconds,
+      seconds: durationSeconds(attrs.default_seconds),
+      total: durationSeconds(attrs.release_seconds),
       locked: attrs[LOCKED_ATTR] !== false,
       expiresAt: Number.isFinite(expiresAt) ? expiresAt : null,
     });
@@ -314,9 +326,9 @@ export function managementDialog(hass, data, source, t) {
       checked ? "checked" : ""
     }> ${esc(text)}</label>`;
   const select = (name, text, choices, value) =>
-    `<label>${text}<select name="${name}">${
+    `<label>${esc(text)}<select name="${esc(name)}">${
       Object.entries(choices).map(([k, v]) =>
-        `<option value="${k}" ${String(value) === k ? "selected" : ""}>${
+        `<option value="${esc(k)}" ${String(value) === k ? "selected" : ""}>${
           esc(v)
         }</option>`
       ).join("")
@@ -871,7 +883,7 @@ export class SafeSwitchesCard extends BaseElement {
 
     const controls = item.locked
       ? `<button class="ss-btn ss-btn-primary" data-action="unlock" data-entity="${id}" data-duration="${
-        defaultDuration ?? ""
+        escapeHtml(defaultDuration ?? "")
       }">${item.defaultOnce ? t.once + " · " : ""}${
         escapeHtml(defaultLabel)
       }</button>
@@ -888,12 +900,14 @@ export class SafeSwitchesCard extends BaseElement {
       ? `<div class="ss-menu" role="menu">
           <div class="ss-menu-title">${escapeHtml(t.durationMenuTitle)}</div>
           <button class="ss-menu-item" role="menuitem" data-action="once" data-entity="${id}" data-duration="${
-        defaultDuration ?? ""
+        escapeHtml(defaultDuration ?? "")
       }">${t.once}</button>
           ${
         DURATION_OPTIONS.map(
           (duration) =>
-            `<button class="ss-menu-item" role="menuitem" data-action="unlock-option" data-entity="${id}" data-duration="${duration}">
+            `<button class="ss-menu-item" role="menuitem" data-action="unlock-option" data-entity="${id}" data-duration="${
+              escapeHtml(duration)
+            }">
               <span>${escapeHtml(formatDuration(duration, t))}</span>
               ${
               duration === defaultDuration
@@ -981,6 +995,7 @@ export class SafeSwitchesCard extends BaseElement {
   }
 
   async _handleClick(event) {
+    if (!this._hass?.states) return;
     const actionElement = event.target?.closest?.("[data-action]");
     if (!actionElement) {
       if (this._menuEntityId) {
@@ -994,6 +1009,7 @@ export class SafeSwitchesCard extends BaseElement {
     const entityId = actionElement.dataset.entity;
 
     if (action === "manage") return this._manage(entityId);
+    if (entityId && !isManaged(this._hass, this._hass.states[entityId])) return;
     if (action === "more-info" && entityId) {
       this.dispatchEvent(
         new CustomEvent("hass-more-info", {
@@ -1015,9 +1031,11 @@ export class SafeSwitchesCard extends BaseElement {
     }
     if (action === "lock-all" && this.visible.length) {
       this._menuEntityId = null;
-      return this._callService("safe_switches", "lock", {
-        entity_id: this.visible,
-      });
+      const guards = this.visible.filter((id) =>
+        isManaged(this._hass, this._hass.states[id])
+      );
+      if (!guards.length) return;
+      return this._callService("safe_switches", "lock", { entity_id: guards });
     }
     if (!entityId) return;
 
@@ -1090,8 +1108,7 @@ export class SafeSwitchesCard extends BaseElement {
     }
     const hasCountdown = Object.values(this._hass.states || {}).some(
       (state) =>
-        state?.entity_id?.startsWith("switch.") &&
-        state.attributes?.[MANAGED_ATTR] === true &&
+        isManaged(this._hass, state) &&
         state.attributes?.[LOCKED_ATTR] === false &&
         Boolean(state.attributes?.[EXPIRES_ATTR]),
     );
@@ -1203,7 +1220,7 @@ if (typeof customElements !== "undefined") {
       description:
         "Shows protected switches grouped by room and lets you release or lock them.",
       preview: false,
-      documentationURL: "https://devnoc.de/nocci/ha-safe-switches",
+      documentationURL: "https://github.com/dugasignal/ha-safe-switches",
     });
   }
 }

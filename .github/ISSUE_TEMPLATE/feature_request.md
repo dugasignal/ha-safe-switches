@@ -3,6 +3,9 @@ name: Feature request / Verbesserung vorschlagen
 about: Describe a use case or suggest a change to Safe Switches.
 ---
 
+<!-- Security issue? Email reports@devnoc.de privately.
+Sicherheitslücke? Bitte vertraulich an reports@devnoc.de melden. -->
+
 <!-- English or German is fine. Deutsch ist willkommen.
 Please leave out private details. Bitte lass private Daten weg. -->
 
