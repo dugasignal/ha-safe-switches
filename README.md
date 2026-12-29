@@ -1,5 +1,18 @@
 # Safe Switches
 
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <a href="https://github.com/dugasignal/ha-safe-switches/releases/latest"><img src="https://img.shields.io/github/v/release/dugasignal/ha-safe-switches?label=release&amp;color=ec7435&amp;style=flat-square" alt="Latest release"></a>
+  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=dugasignal&amp;repository=ha-safe-switches&amp;category=integration"><img src="https://img.shields.io/badge/Marketplace%20%28formerly%20HACS%29-Default-41bdf5?style=flat-square" alt="Open Safe Switches in Marketplace"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-77b300?style=flat-square" alt="MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/nocci"><img src="https://ko-fi.com/img/githubbutton_sm.svg" height="30" alt="Support on Ko-fi"></a>
+  <a href="https://liberapay.com/nocci/donate"><img src="https://liberapay.com/assets/widgets/donate.svg" height="30" alt="Donate via Liberapay"></a>
+</p>
+<!-- ha-marketplace:exclude-end -->
+
 [Deutsch](README.de.md) · [Release notes](CHANGELOG.md)
 
 Safe Switches adds a protected copy of a Home Assistant switch. You can keep a
@@ -24,9 +37,9 @@ integrations. Safe Switches supports `switch` entities only.
 
 [Open Safe Switches in the Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dugasignal&repository=ha-safe-switches&category=integration)
 
-Alternatively, go to **Settings → Marketplace → Add from link** and enter
-`https://github.com/dugasignal/ha-safe-switches`. In HACS, use the same URL
-as a custom repository of type **Integration**.
+Search for **Safe Switches** in **Settings → Marketplace** or in HACS and
+install the integration. If it doesn't appear in search yet, select **Add from
+link** in the Marketplace and enter `https://github.com/dugasignal/ha-safe-switches`.
 
 For manual installation, copy the `custom_components/safe_switches` directory
 from the release into `/config/custom_components/`.

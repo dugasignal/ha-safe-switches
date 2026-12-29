@@ -1,5 +1,18 @@
 # Safe Switches
 
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <a href="https://github.com/dugasignal/ha-safe-switches/releases/latest"><img src="https://img.shields.io/github/v/release/dugasignal/ha-safe-switches?label=release&amp;color=ec7435&amp;style=flat-square" alt="Aktuelle Version"></a>
+  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=dugasignal&amp;repository=ha-safe-switches&amp;category=integration"><img src="https://img.shields.io/badge/Marketplace%20%28formerly%20HACS%29-Default-41bdf5?style=flat-square" alt="Safe Switches im Marketplace öffnen"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-77b300?style=flat-square" alt="MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/nocci"><img src="https://ko-fi.com/img/githubbutton_sm.svg" height="30" alt="Auf Ko-fi unterstützen"></a>
+  <a href="https://liberapay.com/nocci/donate"><img src="https://liberapay.com/assets/widgets/donate.svg" height="30" alt="Über Liberapay spenden"></a>
+</p>
+<!-- ha-marketplace:exclude-end -->
+
 [English](README.md) · [Änderungen](CHANGELOG.md)
 
 Safe Switches legt für ausgewählte Schalter in Home Assistant eine geschützte
@@ -24,9 +37,10 @@ Die Integration unterstützt ausschließlich Entitäten der Domain `switch`.
 
 [Safe Switches im Home Assistant Marketplace öffnen](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dugasignal&repository=ha-safe-switches&category=integration)
 
-Alternativ unter **Einstellungen → Marketplace → Über einen GitHub-Link hinzufügen**
-`https://github.com/dugasignal/ha-safe-switches` eingeben. In HACS kannst du
-dieselbe Adresse als benutzerdefiniertes Repository vom Typ **Integration** eintragen.
+Suche unter **Einstellungen → Marketplace** oder in HACS nach **Safe Switches**
+und installiere die Integration. Falls sie noch nicht in der Suche erscheint,
+wähle **Über einen GitHub-Link hinzufügen** und gib
+`https://github.com/dugasignal/ha-safe-switches` ein.
 
 Für die manuelle Installation kopierst du den Ordner
 `custom_components/safe_switches` aus dem Release nach `/config/custom_components/`.
